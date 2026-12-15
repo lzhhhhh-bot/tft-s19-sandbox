@@ -53,14 +53,79 @@ const durations={"伊莉丝": [0.93, 0.929, 0.0], "纳尔": [0.0, 0.0, 0.0], "�
 const timingRole=a=>/坦克/.test(a.role)?0:/术师|法师/.test(a.role)?1:2
 const aggro=a=>/坦克/.test(a.role)?0:/刺客/.test(a.role)?2:1
 let summaries=[],portraits={},params=defaults()
-function defaults(){return [0,1].map(()=>({reach:3,ric:30,giftEvery:1,heat:0,ghp:500,gad:45,promo:0,collab:'',lv:9,stage:4,round:2,asCurve:[0,5,10,20,30,30,30],mix:[0,0,0,0],gold:30,lost:0,turn:0,int:0,unlock:0,kills:0,ten:0,gifts:0,exec:0,bling:0,music:0,hat:0,spot:'',target:'',badge:'',main:'',contract:'',signed:0,song:'',hp:0,ap:0,ad:0,as:0,def:0,reg:0,range:0,cap:0,spell:0,rock:20,drum:0,dance:0,sea:'',side:'A',off:0}))}
+function defaults(){return [0,1].map(()=>({reach:3,ric:30,giftEvery:1,heat:0,ghp:500,gad:45,promo:0,collab:'',lv:9,stage:4,round:2,asCurve:[0,5,10,20,30,30,30],mix:[0,0,0,0],gold:30,lost:0,turn:0,int:0,unlock:0,kills:0,ten:0,gifts:0,exec:0,bling:0,music:0,hat:0,spot:'',target:'',badge:'',main:'',contract:'',signed:0,song:'',hp:0,ap:0,ad:0,as:0,def:0,reg:0,range:0,cap:0,spell:0,voidHP:0,voidAD:0,soloRounds:0,dummyBase:0,statueHp:0,statueDef:0,spent:0,kennenKills:0,lostHp:0,cornerKills:0,drum:0,dance:0,sea:'',side:'A',off:0}))}
 const bands='K/DA 离子火花 真实伤害 五杀乐队 电子舞曲 高能流行 心之钢 古典乐 海之歌 爵士乐 国风 摇滚恶魔 大触打击乐'.split(' ')
 const baseTags=a=>a.tag.split(/[ ,，]+/).filter(Boolean),em=i=>categories[i]=='转职纹章',has=(a,t)=>a.tags.includes(t),flag=(a,t)=>has(a,t)&&a.sum.t[t]||0
-function setup(U){
+const heroInfo={
+ '安妮':['举高点，提伯斯！我看不到舞台','魔法术师',4,50,'跟随最强提伯斯，骑乘免伤，每秒 +3% 法强。单体伤害附带两次溅射。'],
+ '伊莉丝':['齿痕','魔法刺客',1,60,'撕咬对坦克伤害 +30%。击杀后短暂不可选，跳向 4 格内生命最低的敌人并追加 70% 撕咬。'],
+ '凯南':['他是电 他是光','魔法刺客',1,40,'冲向 3 格内最远敌人。每次击杀给后续落雷 +2 真伤，历史击杀可填。'],
+ '莉莉娅':['我又蹦又唱','魔法战士',1,40,'18% 全能吸血。跳向梦尘较少的敌人，旋转施加可叠加的 16 秒梦尘。'],
+ '奥拉夫':['狂斧渐强音','物理射手',4,30,'0.75 基础攻速。首次强化 3 次普攻，后续每次多 1 把火斧。'],
+ '瑟提':['爆梗重拳','物理战士',1,60,'重拳处决低于 14% 生命的目标，向后击飞并沿线连锁处决。'],
+ '雷克顿':['救生员值班中','物理战士',1,60,'晒太阳每秒 +9% 物理加成。队友低于 60% 生命时救援，给予 6 秒护盾并入场，主动连击 6 次。']
+}
+const strength=(x,y)=>y.items.length-x.items.length||y.star-x.star||y.c-x.c||x.id-y.id
+function recommended(a,random){
+ const pool=/坦克/.test(a.role)||!a.c?['石像鬼石板甲','振奋盔甲','狂徒铠甲','冕卫','巨龙之爪']:
+ /战士|刺客/.test(a.role)?['正义之手','泰坦的坚决','夜之锋刃','饮血剑','强袭者的链枷']:
+ /魔法/.test(a.role)?['朔极之矛','珠光护手','灭世者的死亡之帽','大天使之杖','蓝霸符']:
+ ['无尽之刃','最后的轻语','鬼索的狂暴之刃','海妖之怒','死亡之刃']
+ const valid=pool.filter(n=>!a.items.includes(n))
+ return valid[random?Math.floor(random()*valid.length):0]
+}
+function augmentStart(U,random){
+ for(let s of [0,1]){
+  let us=U.filter(a=>a.s===s&&!a.clone),H=k=>team[s].includes(k),p=params[s]
+  for(const [n,[key,role,r,cap]] of Object.entries(heroInfo)){
+   if(!H(key))continue
+   const z=us.filter(x=>x.n===n).sort(strength)[0];if(!z)continue
+   z.hero=key;z.role=role;z.r=p.range||r;z.cap=p.cap||cap;z.mp=Math.min(z.mp,z.cap)
+   if(n==='奥拉夫'){z.sp=.75;z.mp=0}
+   if(n==='凯南')z.thunder=2*(p.kennenKills||0)
+   if(n==='雷克顿'&&us.some(x=>x!==z&&x.c)){z.sun=true;z.hide=999;z.state='日光浴'}
+   if(n==='安妮'){const bear=us.filter(a=>a.n==='提伯斯').sort(strength)[0];if(bear){z.rider=bear.id;z.inv=999;z.hide=999}}
+  }
+  const target=us.find(a=>a.c&&p.target.split(/[,， ]+/).includes(pos(a.p)))
+  if(H('光明无赖')&&!us.some(x=>x.items.includes('光明版窃贼手套'))){
+   const z=target||us.filter(x=>x.c&&!x.items.length).sort(strength)[0]
+   if(z&&!z.items.length)z.items.push('光明版窃贼手套')
+  }
+  if(H('兹若特传送门')&&!us.some(x=>x.items.includes('兹若特传送门'))){
+   const z=target||us.filter(x=>x.c&&x.items.length<3).sort((a,b)=>Number(b.front)-Number(a.front)||strength(a,b))[0]
+   if(z&&z.items.length<3&&!z.items.some(n=>n.includes('窃贼手套'))){z.portal=true;z.items.push('兹若特传送门')}
+  }
+  for(const a of us){
+   if(a.items.includes('兹若特传送门'))a.portal=true
+   if(a.dummyKind==='皮纳塔')a.items=['巨人腰带','巨人腰带','巨人腰带']
+   if(a.dummyKind==='盔甲架')a.items=['窃贼手套']
+  }
+  for(const a of us.filter(x=>x.items.some(n=>n.includes('窃贼手套')))){
+   const glove=a.items.find(n=>n.includes('窃贼手套'))
+   a.items=[glove]
+   const good=H('幸运手套')||H('幸运手套+')||a.dummyKind==='盔甲架'
+   const pool=Object.keys(gearDB).filter(k=>categories[k]===categories[glove]&&!k.includes('窃贼'))
+   for(let i=0;i<2;i++){
+    const item=good?recommended(a,random):pool[random?Math.floor(random()*pool.length):(a.p+11*i)%pool.length]
+    a.items.push(glove.startsWith('光明版')&&gearDB['光明版'+item]?'光明版'+item:item)
+   }
+  }
+  if(H('叫嚣着狂乱的极致'))for(const z of us.filter(x=>has(x,'K/DA')&&x.items.length<3).sort(strength).slice(0,2)){
+   z.tempItem=recommended(z,random);z.items.push(z.tempItem)
+  }
+  if(H('科学狂人'))for(const a of us)a.bigRoll=random?random()<.5:!!((a.p*31+a.s)%2)
+  if(H('股东大会')||H('股东大会+')){
+   let picks=us.filter(z=>has(z,'经纪人')&&!p.spot.split(/[,， ]+/).includes(pos(z.p))).sort(strength)
+   const missing=Math.min(2,Math.max(0,3-p.spot.split(/[,， ]+/).filter(Boolean).length))
+   for(const a of picks.slice(0,missing))a.extraSpot=true
+  }
+ }
+}
+function setup(U,random){
  for(let a of U){
  a.origin=a.p;a.baseHp=a.hp;a.cfg=params[a.s];a.H=n=>team[a.s].includes(n);a.items=[...(a.items||[])]
  a.tags=a.clone?[]:[...new Set([...baseTags(a),...((a.cfg.collab||'').split(' ').includes(a.n)?['合奏']:[]),...a.items.filter(em).map(n=>n.slice(0,-2)),...(a.n=='娑娜'&&a.cfg.song?[a.cfg.song]:[])])]
- if(a.items.some(i=>i.includes('窃贼手套'))){let pool=Object.keys(gearDB).filter(k=>categories[k]==categories[a.items[0]]&&!k.includes('窃贼'));a.items=[a.items[0],pool[a.p%pool.length],pool[(a.p+11)%pool.length]]}
+
  a.front=row(a.p)==(a.s?4:3);a.back=row(a.p)<2||row(a.p)>5
  }
  for(let a of U.filter(x=>x.n=='萨勒芬妮')){
@@ -75,7 +140,7 @@ function setup(U){
  let at=levels[k][0].filter(z=>z<=count);if(at.length&&!cfg.off){t[k]=at.at(-1);rank[k]=at.length-1}
  }
  let active=Object.keys(t),multi=active.filter(k=>levels[k][0].length>1),bronze=multi.filter(k=>levels[k][1].includes(t[k])).length
- let v={ct,t,rank,bronze,multi:multi.length,bands:active.filter(k=>bands.includes(k)).length,exec:0,drunk:0,spent:0,fallen:0}
+ let v={ct,t,rank,bronze,multi:multi.length,bands:active.filter(k=>bands.includes(k)).length,exec:0,drunk:0,spent:cfg.spent||0,fallen:0}
  us.forEach(a=>a.sum=v);return v})
 }
 function grow(a,k){a.max+=k;a.hp+=k}
@@ -85,10 +150,11 @@ function initBonus(a,U){
  const where=(v,z)=>v?v.split(/[,， ]+/).includes(pos(z.origin)):false,sorter=(x,y)=>y.items.length-x.items.length||y.star-x.star||y.c-x.c
  let center=us.find(x=>where(p.target,x))||us.slice().sort(sorter)[0],picked=a==center
  a.mark=picked;
- if(a.n=='训练假人'){if(H('假人祭品'))a.reduce+=.6;if(H('皮纳塔'))flat+=450;if(H('假人化'))flat+=1150*p.turn}
+ if(a.n=='训练假人'){if(a.dummyKind==='假人祭品')a.reduce+=.6;if(a.dummyKind==='假人化')flat+=1150*p.turn}
  if(a.n=='炼狱偶像'&&H('寄灭绝于偶像')){flat+=15*Math.floor(p.kills/2);pow+=.02*Math.floor(p.kills/2)}
- let hero={'安妮':['举高点，提伯斯！我看不到舞台','魔法术师'],'伊莉丝':['齿痕','魔法刺客'],'凯南':['他是电 他是光','魔法刺客'],'莉莉娅':['我又蹦又唱','魔法战士'],'奥拉夫':['狂斧渐强音','物理射手'],'瑟提':['爆梗重拳','物理战士']}[a.n]
- if(hero&&H(hero[0])&&us.filter(z=>z.n==a.n).sort(sorter)[0]==a){a.role=hero[1];a.hero=true;if(p.range)a.r=p.range;if(p.cap){a.cap=p.cap;a.mp=Math.min(a.mp,a.cap)}}
+
+ if(a.hero&&a.n==='莉莉娅')a.vamp+=.18
+ if(a.tempItem)flat+=30
  a.dance=0;a.struck=0;a.hats=p.hat;a.bonusAS=0;a.immune=g.主宰纹章||g.密银黎明||g.顽强不屈||on('一只怪乐团');a.solo=solo;a.gain=0;a.assist={};a.block=0;a.stack=0;a.debts=[];a.sparks=0;a.bleed=0;a.oldReg=a.reg
  a.mp=Math.min(a.cap,a.mp+(g.经纪人纹章?2:0))
  if(t.法师)a.ap0+=on('法师')?tier('法师',.25,.50,.75):tier('法师',.12,.18,.30)
@@ -113,8 +179,8 @@ function initBonus(a,U){
  let c=(H('小分队')&&S.ct.心之钢<=3?2.25:1)*(1+(t.心之钢>=7&&on('心之钢')?1.2:0)+(H('一枝独秀')&&where(p.main,a)&&on('心之钢')?1.5:0)+(g.心之钢纹章&&where(p.main,a)?1.25:0))
  let hasN=n=>us.some(x=>x.n==n&&has(x,'心之钢'))
  if(hasN('瑟提'))flat+=75*c;if(hasN('凯隐'))a.ph0+=.07*c;if(hasN('永恩'))a.vamp+=.05*c;if(hasN('伊泽瑞尔'))crit+=.10*c;if(hasN('奎桑提'))def+=8*c;if(hasN('拉露恩'))a.ap0+=.07*c;if(hasN('厄斐琉斯'))sp+=.06*c;if(hasN('娑娜'))a.boost+=.05*c;if(us.some(z=>z.gear.心之钢纹章))a.reduce+=.03*c}
- if(on('K/DA')){if(t['K/DA']>=21){flat+=Math.max(0,Math.round(units[a.n].hp*1.8**3)-a.baseHp);a.ad=Math.max(a.ad,units[a.n].ad[2]*1.5);a.promoted=1}a.kda=t['K/DA']>=10?1.25:1;if(a.cap>4)a.cap=Math.ceil(a.cap*(1-.08*a.kda));if(H('叫嚣着狂乱的极致')&&us.filter(z=>has(z,'K/DA')&&z.items.length<3).sort(sorter).slice(0,2).includes(a))flat+=30}
- if(t.经纪人&&where(p.spot,a)){a.spot=1;if((H('股东大会')||H('股东大会+'))&&on('经纪人')){hp+=.1;a.spot=1.5}pow+=.06*a.spot;if(t.经纪人>=3&&a.cap>4)a.mp+=8*a.spot}
+ if(on('K/DA')){if(t['K/DA']>=21){flat+=Math.max(0,Math.round(units[a.n].hp*1.8**3)-a.baseHp);a.ad=Math.max(a.ad,units[a.n].ad[2]*1.5);a.promoted=1}a.kda=t['K/DA']>=10?1.25:1;if(a.cap>4)a.cap=Math.ceil(a.cap*(1-.08*a.kda));}
+ if(t.经纪人&&(a.extraSpot||where(p.spot,a))){a.spot=1;if((H('股东大会')||H('股东大会+'))&&on('经纪人')){hp+=.1;a.spot=1.5}pow+=.06*a.spot;if(t.经纪人>=3&&a.cap>4)a.mp+=8*a.spot}
  if(t.海之歌&&cells.some(i=>where(p.sea,{origin:i})&&dist(i,a.p)==1))a.sea=true
  if(t.大触打击乐){a.mix=mixBuff(p.mix,t.大触打击乐,on('大触打击乐'));hp+=a.mix[0];a.ph0+=a.mix[1];a.ap0+=a.mix[2];a.goldChance=a.mix[3]}
  if(/战士/.test(a.role)){a.fighterAS=p.asCurve[p.stage-1]/100;sp+=a.fighterAS}
@@ -127,14 +193,14 @@ function initBonus(a,U){
  if(H('宝宝学院'))pow+=(3+p.turn)*.01*(a.c==1?2:1)
  if(/战士|刺客/.test(a.role))a.fast=H('战斗机编队 II')?.18:H('战斗机编队')?.10:0
  if(H('C位的觉悟')&&a.front&&a.p%7==3){hp+=.25;a.amp+=.15}
- if(H('四之力'))flat+=100*(us.find(z=>z.c==4&&where(p.target,z))||us.find(z=>z.c==4))?.items.length||0
+ if(H('四之力'))flat+=100*((us.find(z=>z.c==4&&where(p.target,z))||us.filter(z=>z.c===4).sort(sorter)[0])?.items.length||0)
  if(H('镀金钢铁')&&a.c<=4&&us.some(z=>z.c==5))a.reduce+=.08
  def+=adjacent.length*((H('拥抱')?7:0)+(H('拥抱 II')?10:0))
  if(H('坚守防线')&&a.back)pow+=fr*.11
  flat+=p.int*((H('投资策略')?8:0)+(H('投资策略 II')?10:0))
  if(H('是我，宝贝！')&&a.p==(a.s?55:0)){a.amp+=.15;sp+=.15}
  if(H('后期收益')&&a.c==5){hp+=.12;sp+=.12}
- if(H('科学狂人')){if((a.p*31+a.s)%2){hp+=.12;pow+=.2}else{a.reduce+=.11;sp+=.2}}
+ if(H('科学狂人')){if(a.bigRoll){hp+=.12;pow+=.2}else{a.reduce+=.11;sp+=.2}}
  if(H('不侦察，不变阵')){hp+=.01*p.turn;pow+=.01*p.turn}
  if(H('应急护盾'))def+=10
  if(H('稀有珍藏')){flat+=40*p.unlock;sp+=.03*p.unlock}
@@ -152,8 +218,12 @@ function initBonus(a,U){
  if(H('灵活'))flat+=18*us.flatMap(z=>z.items).filter(em).length
  if(H('心之钢')&&g.坚定之心)flat+=18*p.ten
  if(H('三幻神')&&(a.c==3||a.items.some(em))){flat+=150;sp+=.12}
- if(H('承诺之护')&&g.圣盾使的誓约){flat+=175;a.rate+=.2}
+ if(H('承诺之护')&&g.圣盾使的誓约)flat+=175
  if(H('单身板甲')&&g.石像鬼石板甲&&solo)hp+=.17
+ if(H('金色炊具')&&a.c&&!a.clone)for(const z of us.filter(z=>!z.clone&&z.items.some(k=>em(k)||k==='金锅锅'||k==='金铲铲'))){
+  const nearest=us.filter(y=>y!==z&&y.c&&!y.clone).sort((x,y)=>dist(z.p,x.p)-dist(z.p,y.p)||strength(x,y))[0]
+  if(nearest===a){flat+=70;a.panHp=(a.panHp||0)+70}
+ }
  if(H('甜点'))flat+=us.flatMap(z=>z.items).length*16
  if(H('金霖龙')&&g.大亨之铠){flat+=600;a.reduce+=.15}
  if(H('厨神阿福')){let n=a.items.filter(k=>em(k)||k=='金锅锅'||k=='金铲铲').length;sp+=.2*n;a.reg+=3*n}
@@ -162,7 +232,10 @@ function initBonus(a,U){
  if(H('各绽异彩，光芒万丈')&&on('离子火花'))pow+=.05+.01*Math.floor(p.gifts/50)
  if(H('风暴聚集')&&on('五杀乐队'))flat+=8*p.exec
  if(H('化痛苦为激情')&&p.side=='A'&&on('真实伤害')){flat+=10*Math.floor(p.bling/30);sp+=.01*Math.floor(p.bling/30)}
- if(picked&&['属性叠属性','属性叠属性 II','独自升级'].some(H)){flat+=p.hp;def+=p.def;a.ph0+=p.ad*.01;a.ap0+=p.ap*.01;sp+=p.as*.01;a.reg+=p.reg}
+ if(H('独自升级')&&a.c&&us.filter(z=>z.c&&!z.clone).length===1&&p.soloRounds<5){
+  flat+=525;pow+=.5;sp+=1.5;crit+=.1;a.amp+=.3;a.reduce+=.2;a.vamp+=.2;a.soloLevel=true
+ }
+ if((where(p.target,a)||!p.target&&picked)&&['属性叠属性','属性叠属性 II'].some(H)){flat+=p.hp;def+=p.def;a.ph0+=p.ad*.01;a.ap0+=p.ap*.01;sp+=p.as*.01;a.reg+=p.reg}
  if(H('终身黄铜'))a.amp+=.025*S.bronze
  if(H('终身黄铜 II')){a.amp+=.025*S.bronze;def+=2.5*S.bronze}
  if(H('珠光莲花')){crit+=.15;spell++}if(H('珠光莲花 II')){crit+=.25;a.critD+=.1;spell++}
@@ -208,8 +281,8 @@ function statsNow(a,U,now){
  if(H('灵魂唤醒'))power+=.015*Math.min(10,sec)
  if(H('冲进舞池'))power+=.03*a.dance
  if(H('男爵幻域'))power+=.04*Math.max(0,sec-8)
- if(H('彻夜摇滚')&&on('摇滚恶魔'))power+=.01*Math.floor(Math.min(sec,p.rock)/2)
- if(H('救生员值班中')&&a.n=='雷克顿')a.ph+=.09*sec
+ if(H('彻夜摇滚')&&on('摇滚恶魔'))power+=.01*Math.floor((S.idolTicks||0)/20)
+ if(a.hero&&a.n=='雷克顿')a.ph+=.09*Math.floor((a.sunTime??now)/10)
  as+=v('迅击鼓手',.05,.08,.15,.22)*Math.min(5,Math.floor(sec/2))
  as+=v('舞者',.20,.35,.55)*(1+lost);a.leech+=v('舞者',.08,.10,.12)*(1+lost)
  a.jug=jugDR(a);a.def*=1-a.jug
@@ -355,7 +428,7 @@ function pykeStrike(a,b){
 function pykeDash(a){
  if(!alive(a)||a.pykeBack||a.stun>now||a.hide>now||a.lock>now||a.flash>now)return
  const z=by(a.p,foes(a)).find(x=>x.hide<=now&&!(x.inv>now)&&x.hp<x.max*pykeCut(a)&&
-  !(x.H('假人祭品')&&x.n!='训练假人'&&friends(x).some(t=>t.n=='训练假人')))
+  !(x.H('假人祭品')&&x.n!='训练假人'&&friends(x).some(t=>t.dummyKind==='假人祭品')))
  if(!z)return
  const home=a.p,prior=a.target
  const open=(to,from)=>adj[to].filter(i=>i===a.p||free(i)).sort((i,j)=>dist(i,from)-dist(j,from))[0]
@@ -410,7 +483,7 @@ function extraAuto(a,b,E,d){
  if(n=='薇恩'&&a.emp){shot(a,b,d,true,true,'强化弩箭');shot(a,b,v(.015,.025,.20)*b.max,false,false,'弩箭真伤',true);a.emp=false}
  else shot(a,b,d,true,true,n=='纳尔'&&a.hits%3==0?'投石':'普攻')
  if(n=='卡莎'&&a.hits%3==0)for(let i=0;i<3;i++)shot(a,alive(b)?b:by(b.p,foes(a))[0],v(41,62,100),true,false,'飞弹'+(i+1))
- if(n=='奥拉夫'){a.first||=now;let hp=a.hp;absorb(a,.01*a.max+v(12,16,25)*a.ap);if(a.hits==1||a.hp>hp)log(a,'攻击治疗 +'+Math.round(a.hp-hp))}
+ if(n=='奥拉夫'&&!a.hero){a.first||=now;let hp=a.hp;absorb(a,.01*a.max+v(12,16,25)*a.ap);if(a.hits==1||a.hp>hp)log(a,'攻击治疗 +'+Math.round(a.hp-hp))}
  if(n=='吉格斯')hit(a,b,v(37,56,84))
  if(n=='蒙多医生'&&a.hyped)hit(a,b,.03*a.max+v(50,75,2261))
  if(n=='古拉加斯'&&a.beer>now)hit(a,b,a.beerD)
@@ -421,11 +494,91 @@ function extraAuto(a,b,E,d){
  if(n=='烬'&&a.hits>12)beam(a,b,E).filter(x=>x!=b).forEach((z,i)=>hit(a,z,d*.4**(i+1),true))
  if(a.lulu>now)hit(a,b,a.luluD)
 }
-function summon(a,b,iron){
+function summon(a,b,iron,portal=false){
  let p=free(b.p)?b.p:adj[b.p].find(free);if(p==null)return
  let h=a.cfg.ghp*(iron?2:1),atk=a.cfg.gad*(iron?2:1)
- let z={...a,n:iron?'铁娘子':'恶鬼',tag:'召唤物',tags:[],skill:'近战',role:'召唤物',star:1,c:0,id:-(++summons+300),origin:p,p,hp:h,max:h,baseHp:h,shield:0,itemShield:0,extra:0,barrier:0,temp:[],ad:atk,ar:25,mr:25,sp:.75,r:1,mp:0,cap:0,items:[],gear:{},H:()=>false,assist:{},debts:[],flails:[],manaLog:{},hits:0,dmg:0,casts:0,first:0,state:'召唤',shot:-5,walk:now+3,target:0,stun:0,cd:now+3,hide:0,until:0,death:0,immune:false,lifeStart:now,clone:false,pet:true,buff:0,burn:0,regen:0,flash:0,bonusAS:0,scorch:0,inv:0,lock:0,titan:0,fast:0,leech:0,amp:0,rate:1,reg0:0,crit:.25,critD:.4,def:1,ph:1,ap:1,speed:.75,armor:25,res:25,mult:1,limit:0,boost:1,critMeter:0,spellCrit:0,asc:0,orb:0}
+ if(portal){
+  const i=Math.min(4,Math.max(0,a.cfg.stage-2))
+  h=a.cfg.voidHP||[1500,1500,1800,2100,2500][i]
+  atk=a.cfg.voidAD||[100,100,100,125,140][i]
+ }
+ let z={...a,portal:false,hero:null,charge:false,rider:0,sun:false,axes:0,tempItem:null,n:portal?'大型虚灵':iron?'铁娘子':'恶鬼',tag:'召唤物',tags:[],skill:'近战',role:'召唤物',star:1,c:0,id:-(++summons+300),origin:p,p,hp:h,max:h,baseHp:h,shield:0,itemShield:0,extra:0,barrier:0,temp:[],ad:atk,ar:25,mr:25,sp:.75,r:1,mp:0,cap:0,items:[],gear:{},H:()=>false,assist:{},debts:[],flails:[],manaLog:{},hits:0,dmg:0,casts:0,first:0,state:'召唤',shot:-5,walk:now+3,target:0,stun:0,cd:now+3,hide:0,until:0,death:0,immune:false,lifeStart:now,clone:false,pet:true,buff:0,burn:0,regen:0,flash:0,bonusAS:0,scorch:0,inv:0,lock:0,titan:0,fast:0,leech:0,amp:0,rate:1,reg0:0,crit:.25,critD:.4,def:1,ph:1,ap:1,speed:.75,armor:25,res:25,mult:1,limit:0,boost:1,critMeter:0,spellCrit:0,asc:0,orb:0}
  U.push(z);log(a,'在 '+pos(p)+' 召唤 '+z.n)
+}
+function heroTick(a){
+ if(a.rider){
+  const bear=U.find(z=>z.id===a.rider&&alive(z))
+  if(!bear){a.rider=0;a.inv=a.hide=0;log(a,'提伯斯阵亡 · 下马')}
+  else{
+   if(near(a,bear)>1){let j=adj[bear.p].filter(free).sort((i,j)=>dist(i,a.p)-dist(j,a.p))[0];if(j!=null)a.p=j}
+   if(now%10===0)a.ap0+=.03
+  }
+ }
+ if(a.sun){
+  let mates=friends(a).filter(z=>z!==a&&!z.sun&&!z.rider&&z.c)
+  let z=weak(mates)
+  if(z&&z.hp>=z.max*.6)return
+  a.sun=false;a.hide=0;a.sunTime=now-1
+  if(z)ward(a,z,val(a,200,300,600),60)
+  const b=by(z?.p??a.p,foes(a).filter(x=>x.hide<=now))[0]
+  if(b)jump(a,b,false)
+  log(a,'救生员入场 · '+pos(a.p),z)
+  for(const x of radius(a.p,3,foes(a)))hit(a,x,val(a,120,180,270),true)
+ }
+}
+function heroCast(a,b,E){
+ const v=(...x)=>val(a,...x),power=(...x)=>a.cfg.spell||v(...x)
+ a.state='专属'
+ switch(a.n){
+ case '安妮':{
+  const splash=by(b.p,E.filter(z=>z!==b)).slice(0,2)
+  hit(a,b,power(170,255,410));splash.forEach(z=>hit(a,z,v(55,83,135)))
+  break}
+ case '伊莉丝':hit(a,b,power(250,375,600)*(/坦克/.test(b.role)?1.3:1));break
+ case '凯南':{
+  let victim=by(a.p,E.filter(z=>near(a,z)<=3)).at(-1)||b
+  jump(a,victim,false)
+  for(let z of radius(a.p,1,E))hit(a,z,v(25,35,60))
+  const bonus=a.thunder
+  if(alive(victim)){hit(a,victim,power(90,135,215));if(bonus&&alive(victim)){hit(a,victim,bonus,false,0,false,true);log(a,'落雷真伤 '+bonus,victim)}}
+  break}
+ case '莉莉娅':{
+  const stacks=z=>z.dreams?.filter(t=>t>now).length||0
+  const choices=E.flatMap(z=>adj[z.p].filter(j=>free(j)&&dist(a.p,j)<=3).map(j=>[j,stacks(z),dist(a.p,j)]))
+  choices.sort((x,y)=>x[1]-y[1]||y[2]-x[2])
+  if(choices.length)a.p=choices[0][0]
+  for(const z of radius(a.p,1,E)){
+   hit(a,z,v(20,30,45));if(!alive(z))continue
+   ;(z.dreams??=[]).push(now+160)
+   dot(a,z,power(200,300,450),16);log(a,'梦尘 ×'+stacks(z),z)
+  }
+  break}
+ case '奥拉夫':a.axes=2+a.casts;log(a,'火斧 ×'+a.axes);break
+ case '雷克顿':{
+  let strike=()=>{if(alive(a)&&alive(b)&&b.hide<=now)hit(a,b,power(55,85,135),true)}
+  strike();repeat(5,2,strike);a.flash=a.manaLock=now+11;break}
+ case '瑟提':{
+  const line=beam(a,b,E,50,15).filter(z=>z!==b)
+  const punch=(z,d)=>{
+   if(!alive(z)||z.hide>now||z.inv>now)return false
+   hit(a,z,d,true)
+   if(z.hp>=.14*z.max||z.hide>now||z.inv>now)return false
+   if(alive(z))hit(a,z,z.hp+z.itemShield+z.shield+z.barrier+z.extra+1,false,0,false,true)
+   if(!alive(z))log(a,'击飞处决',z)
+   return !alive(z)
+  }
+  if(punch(b,power(305,460,735))){
+   let waves=1
+   for(const z of line)if(punch(z,waves*v(100,150,240)))waves++
+  }
+  break}
+ }
+}
+function statue(b){
+ const hp=b.cfg.statueHp||Math.round(.25*b.max),p=free(b.p)?b.p:adj[b.p].find(free)
+ if(p==null)return
+ const z={...units['训练假人'],ad:0,star:1,p,id:-(++summons+300),s:b.s,n:'雕像',hp,max:hp,baseHp:hp,origin:p,statue:true,items:[],tags:[],sum:b.sum,cfg:b.cfg,H:()=>false,gear:{},assist:{},debts:[],manaLog:{},flails:[],temp:[],shield:0,itemShield:0,barrier:0,extra:0,until:0,stun:0,cd:0,walk:0,target:0,dmg:0,state:'雕像',casts:0,hits:0,buff:0,first:0,death:0,dr:0,regen:0,burn:0,hide:0,inv:0,pet:true,boost:1,limit:0,reg:0,reg0:0,armor:b.cfg.statueDef||0,res:b.cfg.statueDef||0,speed:0,ph:1,ap:1,crit:0,critD:0,rate:1,def:1,mult:1,leech:0,reduce:0,titan:0,bonusAS:0}
+ U.push(z);log(b,'化为雕像 · '+pos(p)+' '+hp+' 血')
 }
 function perTick(){
  let jobs=pending.get(now)||[];pending.delete(now);for(let fn of jobs)fn()
@@ -434,6 +587,7 @@ function perTick(){
  let n=a.n,v=(...arr)=>val(a,...arr),E=by(a.p,foes(a)),V=friends(a)
  a.temp=a.temp.filter(z=>z.until>now&&z.n>0);a.barrier=a.temp.reduce((k,z)=>k+z.n,0)
  if(a.pet)continue
+ if(a.hero){heroTick(a);if(!alive(a))continue}
  if(a.dress)for(let [tick,item,part] of a.dress){
  if(tick!==now||part&&!a.items.includes(part)||!part&&a.items.length>=3)continue
  const adjust=(key,d)=>{
@@ -458,9 +612,9 @@ function perTick(){
  if(n=='希瓦娜'&&!a.dragon&&a.hp/a.max<=v(.70,.70,.95)){a.dragon=true;grow(a,v(250,450,3000));a.haste+=v(1.5,1.5,2.5);log(a,'魔龙形态')}
  if(n=='提伯斯'&&!a.rage&&(a.hp<=a.max*.3||U.some(z=>z.s==a.s&&z.n=='安妮'&&z.death))){a.rage=now+60;grow(a,v(300,500,800));a.ph0+=1;log(a,'狂暴')}
  if(n=='凯隐'&&a.bias&&!a.shadow&&a.hp<=.70*a.max){a.shadow=true;a.hide=now+4;a.amp+=.35}
- if(n=='瑟提'&&a.bias&&now%40==0)absorb(a,.04*a.max*(2-a.hp/a.max))
+ if(n=='瑟提'&&!a.hero&&a.bias&&now%40==0)absorb(a,.04*a.max*(2-a.hp/a.max))
 
- if(n=='凯南'&&now%10==0){let f=radius(a.p,1,E);if(f.length){memo(a,'电击');f.forEach(z=>hit(a,z,v(12,18,30)))}}
+ if(n=='凯南'&&!a.hero&&now%10==0){let f=radius(a.p,1,E);if(f.length){memo(a,'电击');f.forEach(z=>hit(a,z,v(12,18,30)))}}
  if(n=='努努和威朗普'&&now%10==0&&E.length){let f=radius(a.p,Math.min(4,1+Math.floor(a.casts/2)),E);if(f.length)hit(a,f[(now/10)%f.length],v(120,180,1500)*(1+v(.3,.3,2)*a.casts))}
  if(n=='娑娜'&&(now===1||now%30===0)&&!(a.flash>now)){
  let m=a.cfg.song=='K/DA'?22:v(30,30,100)
@@ -471,10 +625,18 @@ function perTick(){
 }
 function onHurt(a,b,d){
  if(b.n=='艾克'){let r=d*.30,t=b.generation;b.rewind=(b.rewind||0)+r;repeat(4,10,()=>{if(alive(b)&&b.generation===t){b.rewind=Math.max(0,b.rewind-r/4);absorb(b,r/4)}})}
- if(b.n=='奥拉夫'&&!alive(b)&&!b.revived){b.hp=b.max;b.revived=true;b.haste+=1;memo(b,'满血复起')}
+ if(b.n=='奥拉夫'&&!b.hero&&!alive(b)&&!b.revived){b.hp=b.max;b.revived=true;b.haste+=1;memo(b,'满血复起')}
  if(b.n=='薇恩'&&alive(b))roll(b)
 }
 function extraKill(a,b){
+ if(a.hero&&a.n==='凯南'){a.thunder+=2;log(a,'落雷累计真伤 +'+a.thunder)}
+ if(a.hero&&a.n==='伊莉丝'&&alive(a)){
+  a.hide=now+3
+  later(3,()=>{if(!alive(a))return
+   const z=radius(a.p,4,foes(a)).filter(x=>x.hide<=now).sort((x,y)=>x.hp-y.hp)[0]
+   if(z){jump(a,z,false);a.target=z.id;log(a,'齿痕 · 追咬',z);hit(a,z,.7*(a.cfg.spell||val(a,250,375,600))*(/坦克/.test(z.role)?1.3:1))}
+  })
+ }
  if(a.n=='格雷福斯')a.buff++
  if(b.markedBy){let z=U.find(x=>x.id==b.markedBy);if(z)z.amp+=.08}
  if(b.virus>=now){let z=U.find(x=>x.id==b.virusBy);if(z)later(6,()=>{let x=by(b.p,foes(z)).find(u=>!(u.virus>now));if(x)radius(x.p,1,foes(z)).forEach(u=>{infect(z,u);hit(z,u,val(z,70,105,800))})})}
@@ -488,10 +650,13 @@ function spellSetup(a){
  a.manaLog={};a.temp=[];a.bluetype=timingRole(a);if(a.bluetype==1)a.reg0+=2;a.timing=durations[a.n]||[.4,.4,0];a.barrier=0;a.bounces=0;a.bounceDamage=0;a.swordKills=a.progress||0;a.blades=a.startBlades??10;a.baseRange=a.r
  a.bias=!!(flag(a,'心之钢')>=3&&a.cfg.main.split(/[,， ]+/).includes(pos(a.p)))
  if(a.n=='可酷伯')grow(a,.75*a.cfg.heat)
- if(a.n=='瑟提')grow(a,.30*a.max)
+ if(a.sun||a.rider)a.hide=999;if(a.hero){a.skill=a.hero;a.timing=[.5,.5,0];log(a,'英雄强化 · '+a.hero)}
+ if(a.panHp)log(a,'金色炊具 · 最大生命 +'+a.panHp)
+ if(a.tempItem)log(a,'临时装备 · '+a.tempItem)
+ if(a.n=='瑟提'&&!a.hero)grow(a,.30*a.max)
  if(a.n=='努努和威朗普')a.reg0+=val(a,10,10,40)
  if(a.n=='娑娜'){a.immune=true; a.reg0+=2*(a.gear.朔极之矛||0)}
- if(a.n=='奈德丽'||a.n=='凯南')a.native=true
+ if(a.n=='奈德丽'||a.n=='凯南'&&!a.hero)a.native=true
  if(a.n=='薇恩')a.dr=0
  if(a.clone){let body=U.find(z=>z.id==a.parent);a.max=a.hp=Math.round(body.max*.50);a.tag='幻翎复制体'}
 }
@@ -500,7 +665,8 @@ function spellSetup(a){
  function move(a,b){let q=[[a.p,-1]],seen=new Set([a.p]);for(let [p,first] of q){if(dist(p,b.p)<=a.r)return first;for(let j of adj[p].slice().sort((j,k)=>dist(j,b.p)-dist(k,b.p)|| (a.s?j-k:k-j)))if(!seen.has(j)&&free(j)){seen.add(j);q.push([j,first<0?j:first])}}return -1}
  function cast(a,b,E){
  let v=(...x)=>val(a,...x),shield=(x,t=40)=>{a.shield=x*a.boost*a.ap;a.gain+=a.shield;a.until=now+t},heal=x=>absorb(a,x*a.ap),aoe=(d,r,ph=false)=>E.filter(z=>near(a,z)<=r).forEach(z=>hit(a,z,d,ph))
- a.mp=0;a.casts++;a.first||=now;a.state='施法';let [ml,anim,impact]=a.timing;a.manaLock=now+Math.round(10*ml);a.flash=now+Math.max(1,Math.round(10*anim));a.cd=Math.max(a.cd,a.flash);log(a,'施放 '+a.skill,b)
+ a.castCost=a.cap;a.mp=0;a.casts++;a.first||=now;a.state='施法';let [ml,anim,impact]=a.timing;a.manaLock=now+Math.round(10*ml);a.flash=now+Math.max(1,Math.round(10*anim));a.cd=Math.max(a.cd,a.flash);log(a,'施放 '+a.skill,b)
+ if(a.hero){heroCast(a,b,E);return}
  if(['派克','凯隐','娑娜','拉露恩','伊泽瑞尔','俄洛伊','瑟提','奇亚娜','卡特琳娜','伊莉丝','烈娜塔·戈拉斯克','塔里克'].includes(a.n)){let dt=Math.max(1,Math.round(10*(impact||anim)));later(dt,()=>{if(!alive(a))return;let ls=by(a.p,foes(a).filter(x=>x.hide<=now));if(!ls.length)return;if(a.n==='派克'&&(!alive(b)||b.hide>now)){log(a,'原目标丢失 · 取消劈击');return}let z=alive(b)&&b.hide<=now?b:ls[0];if(a.n=='凯隐'&&near(a,z)>a.r){z=ls.find(x=>near(a,x)<=a.r);if(!z){log(a,'突进落空');return}}log(a,'技能生效',z);champCast(a,z,ls)});return}
  switch(a.n){
  case '阿狸':hit(a,b,a.fox*v(27,40,400)+(a.fox==14?v(235,350,2000):0));a.fox=Math.min(14,a.fox+2);break
@@ -535,7 +701,7 @@ function spellSetup(a){
  }
  }
 
- setup(U);U.forEach(prep);U.forEach(a=>initBonus(a,U));U.forEach(a=>postBonus(a,U))
+ setup(U,random);augmentStart(U,random);U.forEach(prep);U.forEach(a=>initBonus(a,U));U.forEach(a=>postBonus(a,U))
  const absorb=(a,v)=>{if(!v||!alive(a))return;a.gain+=v;v*=a.boost*(a.scorch>now?.67:1);let ext=Math.max(0,a.hp+v-a.max);a.hp=Math.min(a.max,a.hp+v);a.extra=Math.min(a.limit,a.extra+ext)}
  function dynamic(a){if(a.pet)return
  let sec=Math.floor(now/10),m=a.gear,n=k=>m[k]||0,tank=U.filter(z=>alive(z)&&z.target===a.id).length*10*n('石像鬼石板甲')+(now<150?15*n('薄暮法袍'):0),j=a.hp>a.max*.5
@@ -565,8 +731,9 @@ function spellSetup(a){
  function damage(a,b,d,ph=false,pen=0,auto=false,pure=false){
  if(!alive(b)||b.hide>now)return
  let g=a.gear,k=b.gear;if(b.inv>now)return
- if(b.H('假人祭品')&&b.n!='训练假人'){let z=friends(b).find(x=>x.n=='训练假人');if(z){hit(a,z,d,ph,pen,auto,pure);return}}
+ if(b.H('假人祭品')&&b.dummyKind!=='假人祭品'){let z=friends(b).find(x=>x.dummyKind==='假人祭品');if(z){hit(a,z,d,ph,pen,auto,pure);return}}
  let breakDef=(ph?b.sunder:b.shred)>now||U.some(z=>z.s==a.s&&alive(z)&&z.gear[ph?'薄暮法袍':'离子火花']&&near(z,b)<=(ph&&z.gear.光明版薄暮法袍?3:2))
+ if(ph&&a.hero&&a.n==='瑟提'&&a.bias&&/坦克/.test(b.role))d*=1+.35/Math.max(.01,a.ph)
  let resist=(ph?b.armor:b.res)*(breakDef?.7:1)*(1-pen)
  const crit=!pure&&(auto||a.spellCrit)?(random?Number(random()<a.crit):a.crit):0
  if(random&&a.n==='莎弥拉'&&crit)b.drunk=now+70
@@ -584,7 +751,7 @@ function spellSetup(a){
  absorb(a,dealt*a.leech)
  if(g['海克斯科技枪刃']){let ally=U.filter(z=>z.s==a.s&&alive(z)&&a!=z).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(ally)absorb(ally,dealt*(g.光明版海克斯科技枪刃?.4:.2));if(a.H("悬枪济世")){let second=U.filter(x=>alive(x)&&x.s==a.s&&x!=a&&x!=ally).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];if(second)absorb(second,dealt*.15)}}
  let limit=[2,3,4][a.sum.rank.五杀乐队]||0
- if(limit&&!(b.n=='奥拉夫'&&!b.revived)&&b.hp<.10*b.max&&a.sum.exec<limit&&!b.pet&&!b.death){let pct=(100*b.hp/b.max).toFixed(1);b.hp=0;a.sum.exec++;b.penta=true;log(a,'五杀处决 '+pct+'% · 剩 '+(limit-a.sum.exec)+' 次',b)}
+ if(limit&&!(b.n=='奥拉夫'&&!b.hero&&!b.revived)&&b.hp<.10*b.max&&a.sum.exec<limit&&!b.pet&&!b.death){let pct=(100*b.hp/b.max).toFixed(1);b.hp=0;a.sum.exec++;b.penta=true;if(a.H('风暴聚集'))for(const z of friends(a))if(has(z,'五杀乐队'))grow(z,8);log(a,'五杀处决 '+pct+'% · 剩 '+(limit-a.sum.exec)+' 次',b)}
  onHurt(a,b,dealt);if(!alive(b)){if(b.penta)summon(a,b,a.sum.t.五杀乐队>=7&&a.sum.exec==1);b.death=now;b.state='阵亡';b.target=0;log(a,'击倒',b);kill(a,b,Math.max(0,rem-dealt));if(a.orb){let ally=U.filter(z=>z.s==a.s&&alive(z)).sort((x,y)=>near(b,x)-near(b,y))[0];if(ally)absorb(ally,a.orb)}return}
  function trigger(key,cut,flag,fn){if(k[key]&&!b[flag]&&b.hp<=cut*b.max){b[flag]=true;fn();log(b,'触发 '+key)}}
  trigger('饮血剑',.5,'blood',()=>b.itemShield+=b.max*(k.光明版饮血剑?.5:.25)*b.boost)
@@ -595,13 +762,13 @@ function spellSetup(a){
 const friends=a=>U.filter(z=>alive(z)&&z.s==a.s),foes=a=>U.filter(z=>alive(z)&&z.s!=a.s),weak=us=>us.sort((x,y)=>x.hp/x.max-y.hp/y.max)[0],queue=[],stage=(a,...v)=>v[Math.max(0,Math.min(4,a.cfg.stage-2))],pulse=(a,b,d,ph=false,pure=false)=>{if(b&&alive(b))queue.push([a,b,d,ph,0,false,pure])},daze=(a,z,d)=>{if(!z.immune){z.stun=Math.max(z.stun,now+d);if(a.gear.视界专注)pulse(a,z,z.max*.30)}}
 function modify(a,b,v,ph,auto){
  let g=a.gear,k=b.gear
- if(flag(b,'主宰'))v*=(1-jugDR(b))/(1-(b.jug||0));if(b.n=='凯南')v=Math.max(0,v-val(b,13,16,21));if(b.paint)v*=1.10;if(g.舞者纹章)v*=1+.4*(1-b.hp/b.max)
+ if(flag(b,'主宰'))v*=(1-jugDR(b))/(1-(b.jug||0));if(b.n=='凯南'&&!b.hero)v=Math.max(0,v-val(b,13,16,21));if(b.paint)v*=1.10;if(g.舞者纹章)v*=1+.4*(1-b.hp/b.max)
  if(g.狙击手的专注&&near(a,b)>=4)v*=1.4
  if(auto&&k.棘刺背心)v*=k.光明版棘刺背心?.9:.95
  if(!auto&&b.sum.t['R&B'])v*=.94
  if(!auto&&flag(a,'安可'))v*=flag(a,'安可')>=4?1.5:1.25
  if(flag(a,'真实伤害'))v+=v*(flag(a,'真实伤害')>=5?.30:.18)
- if(a.H('灵魂唤醒')&&now>=100)v*=1.10
+ if(a.H('灵魂唤醒')&&now>=100)pulse(a,b,v*.10,false,true)
  if(!ph&&g.枯萎珠宝&&!(b.gems?.[a.id]>now)){b.gems||={};b.gems[a.id]=now+5;if(b.mr<=0)mana(a,2);else b.mr=Math.max(0,b.mr-3)}
  if(a.tango){b.src=a.id;b.burnrate=g.光明版莫雷洛秘典||g.光明版红霸符?.02:.01;b.scorch=Math.max(b.scorch,now+30)}
  if(flag(a,'古典乐')&&a.n!='莎弥拉'&&(g.古典乐纹章&&!auto||a.n=='烬'||!auto))b.drunk=now+(a.n=='烬'?40:30)
@@ -612,7 +779,7 @@ function modify(a,b,v,ph,auto){
 }
 function afterDamage(a,b,d,ph,auto,pure,rem){
  let g=a.gear,k=b.gear;if(b.inv>now)return
- if(b.H('假人祭品')&&b.n!='训练假人'){let z=friends(b).find(x=>x.n=='训练假人');if(z){hit(a,z,d,ph,pen,auto,pure);return}}
+ if(b.dummyKind==='皮纳塔'){b.taken=(b.taken||0)+d;while(b.taken>=700){b.taken-=700;b.sum.goldEV=(b.sum.goldEV||0)+1;log(b,'皮纳塔 · +1 金币')}}
  for(let z of [a,b])if(z.collabAmp&&++z.notes%8==0&&alive(z)){if(z.notes==8){z.ph0+=z.collabAmp;z.ap0+=z.collabAmp}log(z,'灵光一闪 ×'+z.notes/8)};b.assist[a.id]=true;if(has(a,'高能流行'))a.sum.heatStat=(a.sum.heatStat||0)+d;if(has(b,'高能流行'))b.sum.heatStat=(b.sum.heatStat||0)+d
  if(flag(a,'摇滚恶魔')>=4){let z=friends(a).find(x=>x.n=='炼狱偶像');if(z)absorb(z,.1*d)}
  if(!ph&&!pure&&g.智慧末刃)absorb(a,.25*d)
@@ -629,24 +796,29 @@ function afterDamage(a,b,d,ph,auto,pure,rem){
  if(flag(b,'节奏大师')&&b.panic&&!b.mount){b.mount=now+15;b.cap=Math.max(1,b.cap-45)}
  if(auto){b.struck++
  if(k.棘刺背心&&!(b.thorn>now)){b.thorn=now+20;for(let z of foes(b))if(near(z,b)<=1)pulse(b,z,k.光明版棘刺背心?200:100)}
- if(b.struck%4==0&&!(b.elec>now)&&(b.H('电火花')||b.H('电火花 II'))){b.elec=now+10;for(let z of foes(b))if(near(z,b)<=(ph&&z.gear.光明版薄暮法袍?3:2))pulse(b,z,(b.H('电火花 II')?55:25)+stage(b,0,14,28,41,55))}
+ if(b.struck%4==0&&!(b.elec>now)&&(b.H('电火花')||b.H('电火花 II'))){b.elec=now+10;for(let z of foes(b))if(near(z,b)<=2)pulse(b,z,(b.H('电火花 II')?[55,55,85,110]:[25,40,60,80])[Math.min(3,b.cfg.stage-1)])}
 
  }}
 function kill(a,b,over){extraKill(a,b);if(a.goldChance&&a.s!=b.s){a.sum.goldEV=(a.sum.goldEV||0)+a.goldChance;log(a,'击杀掉金期望 +'+a.goldChance.toFixed(3))}
  for(let z of friends(a).filter(x=>b.assist[x.id])){z.part=(z.part||0)+1;
  if(z.H('寄灭绝于偶像')&&(has(z,'摇滚恶魔')||z.n=='炼狱偶像')){let x=friends(z).find(t=>t.n=='炼狱偶像');if(x){x.idol=(x.idol||x.cfg.kills)+1;if(x.idol%2==0){grow(x,15);x.ph0+=.02;x.ap0+=.02}}}
- if(z.H('挑战者的优雅')){z.dash=now+40;z.walk=0}
+ if(z.H('挑战者的优雅')){z.dash=now+40;z.walk=0;z.charge=true;z.target=0;log(z,'挑战者的优雅 · 刷新攻速 4 秒')}
  if(z.gear.帽子饮品)z.hats++
  if(z.gear.探索者的护臂){z.ar+=20;z.mr+=20;z.ap0+=.2}
+ if(z.H('是我，宝贝！')&&z.origin===(z.s?55:0)&&((z.cfg.cornerKills||0)+z.part)%5===0){z.sum.goldEV=(z.sum.goldEV||0)+1;log(z,'冠军格 · +1 金币')}
  if(z.H('更要命的战刃')&&z.gear.死亡之刃)z.ph0+=.01
  if(z.H('更要命的帽子')&&z.gear.灭世者的死亡之帽)z.ap0+=.01
  }
  if(a.signed)friends(a).filter(z=>flag(z,'唱片大亨')).forEach(z=>grow(z,25));if(a.gear.法师纹章)mana(a,10)
+ if(b.H('有用之材')&&b.c&&!b.items.length){b.sum.goldEV=(b.sum.goldEV||0)+.45;log(b,'有用之材 · 期望掉金 0.45')}
+ if(a.soloLevel){a.xpEarned=(a.xpEarned||0)+1;log(a,'独自升级 · 累计经验 +'+a.xpEarned)}
  if(a.gear.疾射火炮)a.r++
  if(a.gear.卢登的激荡)foes(a).sort((x,y)=>near(x,b)-near(y,b)).slice(0,2).forEach(z=>pulse(a,z,130+over))
  if(b.gear.光盾徽章)friends(b).forEach(z=>z.itemShield+=.70*(b.armor+b.res))
  if(b.gear.虚空护手){let f=foes(b).filter(z=>near(z,b)<=4);f.forEach(z=>pulse(b,z,b.max*(.30+.0025*now)/f.length))}
- if(b.H('在剧院中永生')&&++b.sum.fallen<=3)foes(b).filter(z=>near(z,b)==1).forEach(z=>z.drunk=now+40)
+ if(b.statue){
+  for(const x of foes(b))if(near(x,b)===1){x.drunk=Math.max(x.drunk||0,now+40);log(b,'雕像碎裂 · 沉醉 4 秒',x)}
+ }else if(b.H('在剧院中永生')&&b.c&&!b.clone&&++b.sum.fallen<=3)statue(b)
  if(b.drunk>now&&a.sum.t.古典乐>=4){let z=weak(friends(a).filter(z=>has(z,'古典乐')));if(z)absorb(z,.1*z.max)}
 }
 function onAttack(a,b,E){
@@ -674,13 +846,14 @@ function onCast(a,b,E){
  if(g.禁忌雕像&&a.shield>0){grow(a,.4*a.shield);a.shield*=.6}
  if(g.视界专注)E.filter(z=>z.stun>now).forEach(z=>pulse(a,z,.30*z.max))
  friends(a).filter(z=>z.bond==a.id).forEach(z=>mana(z,10))
- if(a.H('声浪高涨，心跳合拍')&&has(a,'离子火花')){a.sum.spent+=a.cap;if(a.sum.spent>=650){a.sum.spent-=650;friends(a).filter(z=>has(z,'离子火花')).forEach(z=>{z.sparkEnd=now+60;z.itemShield+=.1*z.max})}}
+ if(a.H('声浪高涨，心跳合拍')&&has(a,'离子火花')){a.sum.spent+=a.castCost??a.cap;while(a.sum.spent>=650){a.sum.spent-=650;friends(a).filter(z=>has(z,'离子火花')).forEach(z=>{ward(a,z,.1*z.max,60);log(z,'声浪高涨 · 护盾 6 秒')})}}
 }
 function flush(){let n=0;while(queue.length&&n++<500)hit(...queue.shift());queue.length=0}
 function timed(){
  for(let s of [0,1]){
- let us=U.filter(x=>x.s==s&&alive(x)),E=U.filter(x=>x.s!=s&&alive(x)),a=us[0];if(!a)continue
+ let us=U.filter(x=>x.s==s&&alive(x)),E=U.filter(x=>x.s!=s&&alive(x)),a=us.find(x=>!x.pet)||us[0];if(!a)continue
  let {H,sum:S}=a
+ if(H('彻夜摇滚')&&us.some(z=>z.n==='炼狱偶像'))S.idolTicks=(S.idolTicks||0)+1
  S.drunk+=E.filter(z=>z.drunk>now).length
  if(H('双城赢家')&&(now==80||now==180)){E.forEach(z=>daze(a,z,15));log(a,'双城赢家')}
  if(H('腐蚀')&&now%20==0)E.filter(z=>!z.back).forEach(z=>{z.ar=Math.max(0,z.ar-3);z.mr=Math.max(0,z.mr-3)})
@@ -691,12 +864,12 @@ function timed(){
  if(S.t.迪斯科&&now%10==0)us.forEach(z=>absorb(z,z.max*.008))
  for(let x of us){
  let g=x.gear
- if(x.n=='训练假人'&&H('高塔')&&now%40==0)E.slice().sort((l,r)=>near(x,l)-near(x,r)).slice(0,3).forEach(z=>pulse(x,z,.05*z.max,false,true))
+ if(x.dummyKind==='高塔'&&H('高塔')&&now%40==0)E.filter(z=>z.hide<=now).sort((l,r)=>near(x,l)-near(x,r)).slice(0,3).forEach(z=>{pulse(x,z,.05*z.max,false,true);log(x,'高塔电击',z)})
  if(x.debts.length){x.debts=x.debts.filter(v=>v.k>=now);x.hp=Math.max(1,x.hp-x.debts.reduce((l,v)=>l+v.v,0))}
  if(x.recharge>=now)mana(x,2.2)
  if(x.mount>=now)absorb(x,x.max/15)
  if(x.synth==now)x.itemShield=Math.max(0,x.itemShield-x.synthVal)
- if(x.sparkEnd==now)x.itemShield=Math.max(0,x.itemShield-.1*x.max)
+
  if(x.kshield&&now==80)x.itemShield=Math.max(x.itemShield,x.kshield)
  if(x.kshield&&now==160)x.itemShield=Math.max(0,x.itemShield-x.kshield)
  if(g.飞升护符&&now==220){grow(x,x.max);x.reg0+=12;x.amp+=1.2;log(x,'飞升护符')}
@@ -706,6 +879,7 @@ function timed(){
  if(g.振奋盔甲&&H('救赎盔甲')&&now%50==0)us.filter(z=>near(x,z)<=1).forEach(z=>absorb(z,.08*(z.max-z.hp)))
  if(g.坚定之心&&H('心之钢')&&now%100==0)grow(x,18)
  if(H('冲进舞池')&&now%10==0&&row(x.p)>=2&&row(x.p)<=5)x.dance++
+ if(x.spot&&H('生涯规划')&&(now===1||now%50===0)){S.goldEV=(S.goldEV||0)+.4;log(x,'生涯规划 · 期望掉金 0.4')}
  if(x.spot&&now%50==0&&S.t.经纪人>=3)mana(x,8*x.spot)
  if(flag(x,'离子火花')&&now%40==0){let pre=x.hp;absorb(x,.02*x.max);x.ionHeal=(x.ionHeal||0)+x.hp-pre;x.bonusAS+=.07;let gift=S.t.离子火花>=5&&((now/40-1)%x.cfg.giftEvery==0);if(gift){if(x.role.includes('物理'))x.ph0+=.25;else x.ap0+=.25}log(x,'信封 实回 '+Math.round(x.hp-pre)+' / '+Math.round(.02*x.max)+' · 攻速 +7%'+(gift?' · 专属礼物':''))}
  if(x.sea&&now%30==0){absorb(x,.02*x.max);if(has(x,'海之歌')){mana(x,5);x.bonusAS+=.05}}
@@ -719,7 +893,9 @@ function timed(){
 }
 
  hit=(a,b,d,ph=false,pen=0,auto=false,pure=false)=>{if(a.n=='德莱文'&&!auto&&!pure&&ph&&!pen)return shot(a,b,d,true,false,'唱片');return damage(a,b,d,ph,pen,auto,pure)}
- U.filter(a=>!a.clone).forEach(spellSetup);U.filter(a=>a.clone).forEach(spellSetup);U.forEach(dynamic);snap()
+ U.filter(a=>!a.clone).forEach(spellSetup);U.filter(a=>a.clone).forEach(spellSetup);U.forEach(dynamic)
+ for(const a of U.filter(a=>a.portal))summon(a,a,false,true)
+ snap()
  for(now=1;now<=450;now++){
  if(![0,1].every(s=>U.some(z=>z.s==s&&alive(z))))break
  perTick();timed()
@@ -740,8 +916,8 @@ function timed(){
  for(let a of ((now+reverse)%2?U:U.slice().reverse())){
  if(!alive(a))continue
  if(a.pykeBack){a.state='斩杀突进';continue}
- if(a.n=='训练假人'){a.state='承伤';continue}
- if(a.lock>now){a.state='引导';continue}if(a.stun>now||a.hide>now){a.state=a.hide>now?'不可选':'眩晕';continue}
+ if(a.statue||a.sun||a.n=='训练假人'){a.state=a.sun?'日光浴':a.statue?'雕像':'承伤';continue}
+ if(a.lock>now){a.state='引导';continue}if(a.stun>now||a.hide>now&&!a.rider){a.state=a.hide>now?'不可选':'眩晕';continue}
  let E=U.filter(z=>z.s!=a.s&&alive(z)&&z.hide<=now).sort((x,y)=>near(a,x)-near(a,y)||aggro(x)-aggro(y)||Math.abs(x.p%7-a.p%7)-Math.abs(y.p%7-a.p%7)|| (a.s?x.p-y.p:y.p-x.p))
  if(now<150&&E.some(z=>z.n!='伊芙琳'))E=E.filter(z=>z.n!='伊芙琳');if(now<120&&E.some(z=>!flag(z,'灵罗吉他')))E=E.filter(z=>!flag(z,'灵罗吉他'));if(!E.length){a.target=0;a.state='等待';continue}
  const locked=E.find(z=>z.id==a.target)
@@ -752,18 +928,26 @@ function timed(){
  }
  let b=locked||E[0],j=-1;if(a.gear.鱼骨头&&a.cd<=now){let pool=E.filter(z=>near(a,z)<=a.r);if(pool.length)b=pool[(a.origin*37+a.hits*17+now)%pool.length]}
  // Keep a reachable melee target. Recheck adjacent enemies before chasing a displaced one.
- if(a.flash>now&&['派克','凯隐','娑娜','拉露恩'].includes(a.n)){a.state='施法';continue}
+ if(a.flash>now&&(a.hero||['派克','凯隐','娑娜','拉露恩'].includes(a.n))){a.state='施法';continue}
  let intercept=near(a,b)>a.r&&near(a,E[0])<=a.r
  if(intercept)b=E[0]
  if(now<=9&&a.r>=3&&b.r<=2&&near(a,b)>a.r&&near(a,b)<=a.r+3){a.state='等敌接近';continue}
  if(a.r===1&&b.r>=3&&(row(b.p)==0||row(b.p)==7)&&near(a,b)>1&&U.filter(x=>x.s==a.s&&x.r==1&&x.target==b.id&&x!=a&&alive(x)&&near(x,b)<near(a,b)).length>=2){let alt=E.find(z=>z!=b&&near(a,z)<=near(a,b)+1&&z.r>=3);if(alt)b=alt}if(near(a,b)>a.r){j=move(a,b);if(a.r==1&&j>=0&&near(a,b)<=3&&dist(j,b.p)>=near(a,b)){let z=E.find(z=>near(a,z)<=near(a,b)&&z!=b&&move(a,z)>=0&&dist(move(a,z),z.p)<near(a,b));if(z){j=move(a,z);b=z}}if(j<0){for(let x of E){if(near(a,x)<=a.r||(j=move(a,x))>=0){b=x;break}}}}
  if(a.target!=b.id){log(a,a.target?(intercept?'转火（原目标离开射程）':'转火'):'锁定',b);a.target=b.id}
+ if(a.charge){
+  a.charge=false
+  if(near(a,b)>a.r){
+   const j=cells.filter(i=>free(i)&&dist(i,b.p)<=a.r).sort((i,j)=>dist(i,a.p)-dist(j,a.p))[0]
+   if(j!=null){a.p=j;a.walk=now+1;log(a,'挑战者冲刺至 '+pos(j),b)}
+  }
+ }
+ if(a.rider&&near(a,b)>a.r){a.state='骑乘';continue}
  if(a.walk>now){a.state='走位';continue}
- if(near(a,b)>a.r){if(j>=0){a.p=j;a.walk=now+(a.gear.顽强不屈?8:a.gear.连指手套||a.fast?2:3);a.state='走位'}else a.state='被挡';continue}
+ if(near(a,b)>a.r){if(j>=0){a.p=j;a.walk=now+(a.gear.顽强不屈?8:a.fast&&a.hp<a.max*.5?1:a.gear.连指手套||a.fast?2:3);a.state='走位'}else a.state='被挡';continue}
  if(a.flash>now)continue;if(a.lock>now){a.state='引导';continue}
  if(a.n=='史密奇')a.mp=now%40/10
- if(a.hero&&a.cfg.spell&&a.mp>=a.cap&&a.cap>0){a.mp=0;a.casts++;a.first||=now;a.flash=now+4;a.state='专属';hit(a,b,a.cfg.spell,a.role.includes('物理'));onCast(a,b,E);continue}
- if(!a.mace&&!a.pet&&special.includes(a.n)&&((a.cap>4&&a.mp>=a.cap)||(a.n=='史密奇'&&now>=(a.casts+1)*40))){
+
+ if(!a.axes&&!a.mace&&!a.pet&&special.includes(a.n)&&((a.cap>4&&a.mp>=a.cap)||(a.n=='史密奇'&&now>=(a.casts+1)*40))){
  cast(a,b,E);onCast(a,b,E);for(let z of E)if(alive(z)&&near(a,z)<=2&&z.gear['离子火花'])hit(z,a,(z.gear.光明版离子火花?3:1.5)*a.cap)
  continue}
  if(a.n=='娑娜'){a.state='演奏';continue}
@@ -773,6 +957,7 @@ function timed(){
  let d=a.ad,v=(...z)=>val(a,...z)
  if(a.n=='烬'){let h=(a.hits-1)%4+1;a.mp=4-h;d+=(a.hits>12?a.hits-12:h)*v(25,38,124);if(h==4){d+=v(94,141,848);a.first||=now;log(a,'第四枪',b);a.casts++}if(a.hits>=12)a.r=10}
  if(a.n=='艾希'&&a.buff){a.buff--;d=3*v(35,53,80)}
+ if(a.axes>0){a.axes--;d=a.cfg.spell||v(155,235,375);log(a,'火斧 · 剩 '+a.axes,b)}
  if(a.n=='薇恩'&&a.buff){a.emp=true;a.buff--;d=v(175,265,2400)}
  if(a.n=='厄斐琉斯'&&!a.maxDisc&&a.hits>=(a.bias?40:60)){a.maxDisc=1;a.r=15;a.ph0+=.30}if(a.n=='厄斐琉斯')d+=Math.min(15,Math.floor(a.hits/4))*v(9,14,200)
  
@@ -786,14 +971,40 @@ function timed(){
  flush()
  snap()
  }
+ if(!random){
+  const aliveSide=U.filter(alive)
+  const winner=aliveSide[0]
+  if(winner&&aliveSide.every(z=>z.s===winner.s)&&team[winner.s].includes('舞蹈派对')){
+   const gold=aliveSide.filter(x=>x.c&&!x.clone).length*Math.min(1,.05+.15*(winner.sum.ct.编舞师||0))
+   now=frames.length-1;log(winner,'舞蹈派对 · 期望掉金 '+gold.toFixed(2))
+  }
+ }
  if(random){
   const left=U.some(z=>z.s===0&&alive(z)),right=U.some(z=>z.s===1&&alive(z))
   return left===right?2:right?1:0
  }
 }
-const gearDB={"适应性头盔": ["20 魔法抗性 3 法力回复", {"魔法抗性": 20.0, "法力回复": 3.0}], "光明版适应性头盔": ["40 魔法抗性 6 法力回复", {"魔法抗性": 40.0, "法力回复": 6.0}], "法师纹章": ["25% 法术强度", {"法术强度": 25.0}], "大天使之杖": ["30% 法术强度 1 法力回复", {"法术强度": 30.0, "法力回复": 1.0}], "光明版大天使之杖": ["60% 法术强度 2 法力回复", {"法术强度": 60.0, "法力回复": 2.0}], "黎明圣盾": ["400 生命值 50 护甲", {"生命值": 400.0, "护甲": 50.0}], "黄昏圣盾": ["400 生命值 70 魔法抗性", {"生命值": 400.0, "魔法抗性": 70.0}], "枯萎珠宝": ["20% 法术强度  2 法力回复", {"法术强度": 20.0, "法力回复": 2.0}], "帽子饮品": ["25% 攻击力 25% 法术强度 25% 攻击速度", {"攻击力": 25.0, "法术强度": 25.0, "攻击速度": 25.0}], "黎明核心": ["20% 攻击力 20% 法术强度 1 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "法力回复": 1.0}], "死亡蔑视": ["25% 攻击力 40 护甲 15% 攻击速度 25% 全能吸血", {"攻击力": 25.0, "护甲": 40.0, "攻击速度": 15.0, "全能吸血": 25.0}], "永恒契约": ["35% 法术强度 1 法力回复", {"法术强度": 35.0, "法力回复": 1.0}], "鱼骨头": ["35% 攻击力 25% 攻击速度", {"攻击力": 35.0, "攻击速度": 25.0}], "禁忌雕像": ["500 生命值 2 法力回复", {"生命值": 500.0, "法力回复": 2.0}], "投机者之刃": ["55% 攻击速度", {"攻击速度": 55.0}], "金币收集者": ["35% 攻击力 20% 暴击几率", {"攻击力": 35.0, "暴击几率": 20.0}], "恶火小斧": ["400 生命值 20% 全能吸血", {"生命值": 400.0, "全能吸血": 20.0}], "视界专注": ["250 生命值 20 护甲 20 魔法抗性 2 法力回复", {"生命值": 250.0, "护甲": 20.0, "魔法抗性": 20.0, "法力回复": 2.0}], "碎舰者": ["60 护甲 60 魔法抗性", {"护甲": 60.0, "魔法抗性": 60.0}], "三相之力": ["300 生命值 30% 攻击力 30% 法术强度 30 护甲 30 魔法抗性 130% 攻击速度", {"生命值": 300.0, "攻击力": 30.0, "法术强度": 30.0, "护甲": 30.0, "魔法抗性": 30.0, "攻击速度": 130.0}], "巫妖之祸": ["55% 法术强度 10% 攻击速度", {"法术强度": 55.0, "攻击速度": 10.0}], "光盾徽章": ["55 护甲 55 魔法抗性", {"护甲": 55.0, "魔法抗性": 55.0}], "卢登的激荡": ["55% 攻击力 55% 法术强度", {"攻击力": 55.0, "法术强度": 55.0}], "魔蕴": ["15% 攻击力 15% 法术强度 1 法力回复", {"攻击力": 15.0, "法术强度": 15.0, "法力回复": 1.0}], "连指手套": ["65% 攻击速度 15% 伤害增幅", {"攻击速度": 65.0, "伤害增幅": 15.0}], "大亨之铠": ["300 生命值", {"生命值": 300.0}], "纳沃利烁刃": ["10% 法术强度 20% 攻击速度", {"法术强度": 10.0, "攻击速度": 20.0}], "疾射火炮": ["55% 攻击速度 5% 伤害增幅", {"攻击速度": 55.0, "伤害增幅": 5.0}], "探索者的护臂": ["25% 法术强度 10 护甲 10 魔法抗性 20% 全能吸血", {"法术强度": 25.0, "护甲": 10.0, "魔法抗性": 10.0, "全能吸血": 20.0}], "密银黎明": ["150% 攻击力30 护甲30 魔法抗性30% 全能吸血", {"攻击力": 150.0, "护甲": 30.0, "魔法抗性": 30.0, "全能吸血": 30.0}], "狙击手的专注": ["20% 攻击力 20% 法术强度 20% 攻击速度 3 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "攻击速度": 20.0, "法力回复": 3.0}], "斯塔缇克电刃": ["25% 法术强度 40% 攻击速度", {"法术强度": 25.0, "攻击速度": 40.0}], "顽强不屈": ["500 生命值 20 护甲 20 魔法抗性", {"生命值": 500.0, "护甲": 20.0, "魔法抗性": 20.0}], "巨型九头蛇": ["300 生命值 20% 攻击力 20% 攻击速度", {"生命值": 300.0, "攻击力": 20.0, "攻击速度": 20.0}], "虚空护手": ["300 生命值 10% 伤害减免", {"生命值": 300.0, "伤害减免": 10.0}], "智慧末刃": ["300 生命值 20 护甲 20 魔法抗性 25% 攻击速度", {"生命值": 300.0, "护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 25.0}], "中娅悖论": ["25% 法术强度 25 护甲 25 魔法抗性", {"法术强度": 25.0, "护甲": 25.0, "魔法抗性": 25.0}], "饮血剑": ["15% 攻击力15% 法术强度20 魔法抗性20% 全能吸血", {"攻击力": 15.0, "法术强度": 15.0, "魔法抗性": 20.0, "全能吸血": 20.0}], "光明版饮血剑": ["30% 攻击力30% 法术强度40 魔法抗性40% 全能吸血", {"攻击力": 30.0, "法术强度": 30.0, "魔法抗性": 40.0, "全能吸血": 40.0}], "蓝霸符": ["15% 攻击力 15% 法术强度 6 法力回复", {"攻击力": 15.0, "法术强度": 15.0, "法力回复": 6.0}], "光明版蓝霸符": ["40% 攻击力 40% 法术强度 12 法力回复", {"攻击力": 40.0, "法术强度": 40.0, "法力回复": 12.0}], "护卫纹章": ["30 护甲 30 魔法抗性", {"护甲": 30.0, "魔法抗性": 30.0}], "棘刺背心": ["50 护甲", {"护甲": 50.0}], "光明版棘刺背心": ["100 护甲", {"护甲": 100.0}], "能量圣杯": ["150 生命值", {"生命值": 150.0}], "编舞师纹章": ["200 生命值 1 法力回复", {"生命值": 200.0, "法力回复": 1.0}], "暴风大剑": ["10% 攻击力", {"攻击力": 10.0}], "锁子甲": ["20 护甲", {"护甲": 20.0}], "金锅锅": [".……不然它怎么会在这里？", {}], "巨人腰带": ["150 生命值", {"生命值": 150.0}], "无用大棒": ["10% 法术强度", {"法术强度": 10.0}], "负极斗篷": ["20 魔法抗性", {"魔法抗性": 20.0}], "反曲之弓": ["10% 攻击速度", {"攻击速度": 10.0}], "拳套": ["20% 暴击几率", {"暴击几率": 20.0}], "金铲铲": ["它必须做点什么...", {}], "女神之泪": ["1 法力回复", {"法力回复": 1.0}], "冕卫": ["100 生命值 10% 法术强度 20 护甲", {"生命值": 100.0, "法术强度": 10.0, "护甲": 20.0}], "棱彩版冕卫": ["200 生命值 10% 法术强度 20 护甲", {"生命值": 200.0, "法术强度": 10.0, "护甲": 20.0}], "死亡之刃": ["60% 攻击力", {"攻击力": 60.0}], "光明版死亡之刃": ["100% 攻击力", {"攻击力": 100.0}], "摇滚恶魔纹章": ["250 生命值 15% 攻击速度 20% 暴击几率", {"生命值": 250.0, "攻击速度": 15.0, "暴击几率": 20.0}], "巨龙之爪": ["60 魔法抗性", {"魔法抗性": 60.0}], "光明版巨龙之爪": ["120 魔法抗性", {"魔法抗性": 120.0}], "夜之锋刃": ["10% 攻击力 10% 法术强度 20 护甲 15% 攻击速度", {"攻击力": 10.0, "法术强度": 10.0, "护甲": 20.0, "攻击速度": 15.0}], "光明版夜之锋刃": ["30% 攻击力 30% 法术强度 40 护甲 30% 攻击速度", {"攻击力": 30.0, "法术强度": 30.0, "护甲": 40.0, "攻击速度": 30.0}], "薄暮法袍": ["20 魔法抗性 250 生命值", {"魔法抗性": 20.0, "生命值": 250.0}], "光明版薄暮法袍": ["500 生命值 40 魔法抗性", {"生命值": 500.0, "魔法抗性": 40.0}], "主唱纹章": ["200 生命值", {"生命值": 200.0}], "石像鬼石板甲": ["100 生命值 25 护甲 25 魔法抗性", {"生命值": 100.0, "护甲": 25.0, "魔法抗性": 25.0}], "光明版石像鬼石板甲": ["400 生命值 50 护甲 50 魔法抗性", {"生命值": 400.0, "护甲": 50.0, "魔法抗性": 50.0}], "巨人杀手": ["15% 攻击力 15% 法术强度 15% 攻击速度 15% 伤害增幅", {"攻击力": 15.0, "法术强度": 15.0, "攻击速度": 15.0, "伤害增幅": 15.0}], "光明版巨人杀手": ["30% 攻击力 30% 法术强度 30% 攻击速度 30% 伤害增幅", {"攻击力": 30.0, "法术强度": 30.0, "攻击速度": 30.0, "伤害增幅": 30.0}], "高能流行纹章": ["250 生命值 20% 攻击速度", {"生命值": 250.0, "攻击速度": 20.0}], "鬼索的狂暴之刃": ["10% 法术强度 10% 攻击速度", {"法术强度": 10.0, "攻击速度": 10.0}], "光明版鬼索的狂暴之刃": ["20% 法术强度 25% 攻击速度", {"法术强度": 20.0, "攻击速度": 25.0}], "正义之手": ["20% 暴击几率 1 法力回复", {"暴击几率": 20.0, "法力回复": 1.0}], "光明版正义之手": ["40% 暴击几率 2 法力回复", {"暴击几率": 40.0, "法力回复": 2.0}], "心之钢纹章": ["20 护甲 20 魔法抗性 15% 攻击力 15% 法术强度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击力": 15.0, "法术强度": 15.0}], "海克斯科技枪刃": ["20% 攻击力 20% 法术强度 15% 全能吸血 1 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "全能吸血": 15.0, "法力回复": 1.0}], "光明版海克斯科技枪刃": ["40% 攻击力 40% 法术强度 30% 全能吸血 2 法力回复", {"攻击力": 40.0, "法术强度": 40.0, "全能吸血": 30.0, "法力回复": 2.0}], "音乐制作人纹章": ["25% 攻击力", {"攻击力": 25.0}], "大触打击乐纹章": ["300 生命值 20% 攻击速度", {"生命值": 300.0, "攻击速度": 20.0}], "无尽之刃": ["35% 攻击力 35% 暴击几率", {"攻击力": 35.0, "暴击几率": 35.0}], "光明版无尽之刃": ["75% 攻击力 75% 暴击几率", {"攻击力": 75.0, "暴击几率": 75.0}], "离子火花纹章": ["20 护甲 20 魔法抗性 20% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 20.0}], "光明版离子火花": ["700 生命值 30% 法术强度 70 魔法抗性", {"生命值": 700.0, "法术强度": 30.0, "魔法抗性": 70.0}], "飞升护符": ["450 生命值 20% 攻击力 20% 法术强度", {"生命值": 450.0, "攻击力": 20.0, "法术强度": 20.0}], "爵士乐纹章": ["100 生命值 10% 攻击速度", {"生命值": 100.0, "攻击速度": 10.0}], "珠光护手": ["35% 法术强度 35% 暴击几率", {"法术强度": 35.0, "暴击几率": 35.0}], "光明版珠光护手": ["75% 法术强度 75% 暴击几率", {"法术强度": 75.0, "暴击几率": 75.0}], "主宰纹章": ["250 生命值", {"生命值": 250.0}], "K/DA纹章": ["100 生命值 10% 攻击力 10% 法术强度", {"生命值": 100.0, "攻击力": 10.0, "法术强度": 10.0}], "海妖之怒": ["10% 攻击力 20 魔法抗性 10% 攻击速度", {"攻击力": 10.0, "魔法抗性": 20.0, "攻击速度": 10.0}], "光明版海妖之怒": ["20% 攻击力 40 魔法抗性 20% 攻击速度", {"攻击力": 20.0, "魔法抗性": 40.0, "攻击速度": 20.0}], "最后的轻语": ["15% 攻击力 20% 攻击速度 20% 暴击几率", {"攻击力": 15.0, "攻击速度": 20.0, "暴击几率": 20.0}], "光明版最后的轻语": ["45% 攻击力 40% 攻击速度 40% 暴击几率", {"攻击力": 45.0, "攻击速度": 40.0, "暴击几率": 40.0}], "经纪人纹章": ["250 生命值 2 法力值", {"生命值": 250.0, "法力值": 2.0}], "莫雷洛秘典": ["150 生命值 20% 法术强度 1 法力回复", {"生命值": 150.0, "法术强度": 20.0, "法力回复": 1.0}], "光明版莫雷洛秘典": ["300 生命值 35% 法术强度 2 法力回复", {"生命值": 300.0, "法术强度": 35.0, "法力回复": 2.0}], "舞者纹章": ["20 护甲 20 魔法抗性 15% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 15.0}], "纳什之牙": ["150 生命值 15% 法术强度 10% 攻击速度 20% 暴击几率", {"生命值": 150.0, "法术强度": 15.0, "攻击速度": 10.0, "暴击几率": 20.0}], "光明版纳什之牙": ["300 生命值 30% 法术强度 20% 攻击速度 40% 暴击几率", {"生命值": 300.0, "法术强度": 30.0, "攻击速度": 20.0, "暴击几率": 40.0}], "海之歌纹章": ["250 生命值 2 法力回复", {"生命值": 250.0, "法力回复": 2.0}], "五杀乐队纹章": ["250 生命值 15% 攻击力 15% 法术强度", {"生命值": 250.0, "攻击力": 15.0, "法术强度": 15.0}], "圣盾使的誓约": ["25 护甲25 魔法抗性1 法力回复", {"护甲": 25.0, "魔法抗性": 25.0, "法力回复": 1.0}], "光明版圣盾使的誓约": ["50 护甲50 魔法抗性2 法力回复", {"护甲": 50.0, "魔法抗性": 50.0, "法力回复": 2.0}], "水银": ["20 魔法抗性 15% 攻击速度 20% 暴击几率", {"魔法抗性": 20.0, "攻击速度": 15.0, "暴击几率": 20.0}], "光明版水银": ["40 魔法抗性 40% 攻击速度 40% 暴击几率", {"魔法抗性": 40.0, "攻击速度": 40.0, "暴击几率": 40.0}], "灭世者的死亡之帽": ["60% 法术强度", {"法术强度": 60.0}], "光明版灭世者的死亡之帽": ["115% 法术强度", {"法术强度": 115.0}], "兰顿之兆": ["150 生命值", {"生命值": 150.0}], "红霸符": ["45% 攻击速度 3% 伤害增幅", {"攻击速度": 45.0, "伤害增幅": 3.0}], "光明版红霸符": ["80% 攻击速度 6% 伤害增幅", {"攻击速度": 80.0, "伤害增幅": 6.0}], "非主流纹章": ["20% 暴击几率", {"暴击几率": 20.0}], "朔极之矛": ["18% 攻击力18% 法术强度1 法力回复", {"攻击力": 18.0, "法术强度": 18.0, "法力回复": 1.0}], "光明版朔极之矛": ["35% 攻击力35% 法术强度2 法力回复", {"攻击力": 35.0, "法术强度": 35.0, "法力回复": 2.0}], "振奋盔甲": ["300 生命值10% 伤害减免2 法力回复", {"生命值": 300.0, "伤害减免": 10.0, "法力回复": 2.0}], "光明版振奋盔甲": ["700 生命值18% 伤害减免4 法力回复", {"生命值": 700.0, "伤害减免": 18.0, "法力回复": 4.0}], "坚定之心": ["250 生命值 20 护甲 20% 暴击几率", {"生命值": 250.0, "护甲": 20.0, "暴击几率": 20.0}], "光明版坚定之心": ["500 生命值 40 护甲 40% 暴击几率", {"生命值": 500.0, "护甲": 40.0, "暴击几率": 40.0}], "斯特拉克的挑战护手": ["300 生命值 45% 攻击力", {"生命值": 300.0, "攻击力": 45.0}], "光明版斯特拉克的挑战护手": ["600 生命值 90% 攻击力", {"生命值": 600.0, "攻击力": 90.0}], "强袭者的链枷": ["150 生命值 10% 攻击速度 20% 暴击几率 10% 伤害增幅", {"生命值": 150.0, "攻击速度": 10.0, "暴击几率": 20.0, "伤害增幅": 10.0}], "光明版强袭者的链枷": ["300 生命值 20% 攻击速度 40% 暴击几率 20% 伤害增幅", {"生命值": 300.0, "攻击速度": 20.0, "暴击几率": 40.0, "伤害增幅": 20.0}], "日炎斗篷": ["150 生命值 20 护甲", {"生命值": 150.0, "护甲": 20.0}], "光明版日炎斗篷": ["300 生命值 40 护甲", {"生命值": 300.0, "护甲": 40.0}], "迅击鼓手纹章": ["20% 攻击速度", {"攻击速度": 20.0}], "窃贼手套": ["150 生命值 20% 暴击几率", {"生命值": 150.0, "暴击几率": 20.0}], "光明版窃贼手套": ["150 生命值 20% 暴击几率", {"生命值": 150.0, "暴击几率": 20.0}], "泰坦的坚决": ["20 护甲 10% 攻击速度", {"护甲": 20.0, "攻击速度": 10.0}], "光明版泰坦的坚决": ["40 护甲 20% 攻击速度", {"护甲": 40.0, "攻击速度": 20.0}], "真实伤害纹章": ["150 生命值 10% 攻击力 10% 法术强度", {"生命值": 150.0, "攻击力": 10.0, "法术强度": 10.0}], "古典乐纹章": ["20 护甲 20 魔法抗性 20% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 20.0}], "虚空之杖": ["35% 法术强度 15% 攻击速度 1 法力回复", {"法术强度": 35.0, "攻击速度": 15.0, "法力回复": 1.0}], "光明版虚空之杖": ["75% 法术强度 30% 攻击速度 2 法力回复", {"法术强度": 75.0, "攻击速度": 30.0, "法力回复": 2.0}], "狂徒铠甲": ["550 生命值", {"生命值": 550.0}], "光明版狂徒铠甲": ["1300 生命值", {"生命值": 1300.0}], "基克的先驱": ["150 生命值", {"生命值": 150.0}], "天才纹章": ["150 生命值 1 法力回复", {"生命值": 150.0, "法力回复": 1.0}]},hexDB={"双城赢家": "在战斗开始8秒后，晕眩所有敌方弈子1.5秒。在战斗18秒后，重复该效果。\n\n2024云顶之弈澳门公开赛", "悬枪济世": "获得1个【海克斯科技枪刃】。你的【海克斯科技枪刃】现在治疗友军时会以75%效能治疗第二个目标。", "飞升": "在战斗开始12秒后，你的弈子们会获得35%伤害增幅。", "部分飞升": "在战斗开始12秒后，你的弈子们会获得20%伤害增幅。", "乐队之战": "如果你拥有2支及以上的已激活乐队，你的队伍获得18%物理加成和法术加成。", "利落保镖": "己方弈子们获得15护甲和魔抗，该加成会提升2x玩家等级。\n\n2022【双城之战】全球总决赛", "拳击课程": "战斗开始时，前排每有1个友军，你的队伍获得30生命值。", "星界赐福": "你的队伍获得12%全能吸血。溢出的治疗量会转化为护盾，最高可达到200护盾值。", "星界赐福 II": "你的队伍获得18%全能吸血。溢出的治疗量会转化为护盾，最高可达到400护盾值。", "星界赐福 III": "你的队伍获得25%全能吸血。溢出的治疗量会转化为护盾，最高可达到1000护盾值。", "绝境反击": "每损失1玩家生命值，你的队伍获得4生命值和0.4%攻击速度。", "腐蚀": "前两排的敌人每2秒损失3护甲和魔抗。", "暴击符文": "获得8金币。你的队伍获得1%暴击几率。", "暴击符文+": "获得14金币。你的队伍获得1%暴击几率。", "好事成双": "如果你恰好登场了相同英雄的2个弈子，那么他们都会获得30%物理加成和法术加成、30护甲和魔法抗性。当你将弈子升至3星时，获得该英雄的1个2星弈子。", "宝宝学院": "你的队伍获得3%物理加成和法术加成。在每场玩家对战回合结束后，该加成提升1%。1费弈子们获得双倍该加成。", "电火花": "友军每受到4次攻击，会对附近的敌人造成25-80的(基于当前阶段)魔法伤害(1秒冷却)。 2–6阶段线性估算。", "电火花 II": "友军每受到4次攻击，就会对附近的敌人造成55-110(基于当前阶段)魔法伤害(1秒冷却)。 2–6阶段线性估算。", "战斗机编队 II": "你的战士和刺客移动得更快，并获得18%攻击速度。当生命值低于50%时，这些加成翻倍。", "战斗机编队": "你的战士和刺客移动得更快，并获得10%攻击速度。当生命值低于50%时，这些加成翻倍。", "C位的觉悟": "在战斗开始时处在前排中心的那个己方弈子获得15%伤害增幅和25%最大生命值。", "集中火力": "你的队伍获得10%物理加成。每5秒，他们额外获得4%。", "四之力": "获得一个随机4费弈子。该弈子每携带1件装备，你的队伍获得100生命值。", "大而有力": "己方队伍体型变大，获得225生命值和10%最大生命值。", "镀金钢铁": "获得2个5费弈子。如果你登场了至少一个5费弈子，你的1至4费弈子们获得8%伤害减免。\n\n2025【天下无双格斗大赛】全球总决赛", "玻璃大炮": "在后排开始战斗的弈子，在战斗开始时的生命值为80%，但会获得16%伤害增幅。", "玻璃大炮 II": "在后排开始战斗的弈子，在战斗开始时的生命值为80%，但会获得25%伤害增幅。", "拥抱": "战斗开始时：友军为其他邻格友军提供7护甲和魔法抗性。此效果可叠加。", "拥抱 II": "战斗开始时：友军为其他邻格友军提供10护甲和魔法抗性。此效果可叠加。", "治疗法球": "当1名敌人阵亡时，1名附近的友军治疗250生命值。", "治疗法球 II": "当1名敌人阵亡时，1名附近的友军治疗575生命值。", "坚守防线": "战斗开始时，你的前排每有1名友军，后2排的友军就会获得11%法术加成和11%物理加成。", "投资策略": "你每获得1利息，你的弈子们获得8永久最大生命值。立刻获得3金币。", "投资策略 II": "你每获得1利息，你的弈子们获得10永久最大生命值。你的最大利息增加2。立刻获得6金币。", "是我，宝贝！": "棋盘的右下角出现1个【冠军格】。在其中的弈子获得15%伤害增幅和15%攻击速度，并且其每参与5次击杀就会掉落1金币。\n\n2026【英雄联盟传奇】全球总决赛", "后期收益": "每个玩家战斗回合开始时，获得2经验值。你的5费弈子获得12%生命值和12%攻击速度。\n\n2025【赛博之城】全球总决赛", "科学狂人": "每名友军会随机变得更大或更小。\n\n变大的单位获得12%最大生命值、20%物理加成和法术加成。变小的单位获得11%伤害减免和20%攻击速度", "应急护甲": "没有携带任何装备的弈子们获得30护甲和魔法抗性。", "应急护甲 II": "没有携带任何装备的弈子们获得50护甲和魔法抗性。", "不侦察，不变阵": "在玩家对战回合登场参战后，弈子无法再回到备战席或出售。在玩家对战回合后，你的弈子们获得1%生命值、1%物理加成和法术加成。", "应急护盾": "你的队伍获得10护甲和魔法抗性。在生命值降至50%以下时，这个加成提升至40，持续至战斗结束。", "稀有珍藏": "你的棋盘上每有1个不同的可解锁弈子，你的队伍就会获得40生命值和3%攻击速度。", "灵魂唤醒": "战斗开始时：你的队伍每秒获得1.5%物理加成和法术加成，持续10秒。在最大层数时，造成10%额外真实伤害。", "属性叠属性": "立刻以及每过5个回合，获得2个提升属性的消耗品。 请在条件页指定棋子并填写实际增量。", "属性叠属性 II": "立刻以及每过5个回合，获得3个提升属性的消耗品。 请在条件页指定棋子并填写实际增量。", "奇异二重奏 II": "战斗开始时，你独立成对的友军获得5%伤害减免和8%伤害增幅。", "奇异二重奏 III": "战斗开始时，你独立成对的友军获得8%伤害减免和14%伤害增幅。", "奇异二重奏": "战斗开始时，你独立成对的友军获得3%伤害减免和5%伤害增幅。", "冲进舞池": "你和你的对手的前2排变为舞池。友军每在舞池中停留1秒，就会获得3%物理加成和法术加成。", "能量圣杯": "获得1个【能量圣杯】，该装备能提供25%法术加成和1法力回复给携带者和同一排2格内的友军。 以条件页指定棋子为中心，无需重复装备。", "兰顿之兆": "获得1个【兰顿之兆】，该装备能提供33护甲和魔法抗性给携带者和1格内的友军。 以条件页指定棋子为中心，无需重复装备。", "基克的先驱": "获得1个【基克的先驱】，该装备能提供33%攻击速度给携带者和同一排2格内的友军。 以条件页指定棋子为中心，无需重复装备。", "浓缩咖啡": "获得1个【反曲之弓】。你的队伍获得10%攻击速度。战斗开始12秒后，该加成提升至30%。", "Drop II": "战斗开始12秒后，你的队伍治疗16%最大生命值，并且敌人受到相当于12%最大生命值的真实伤害。", "Drop": "战斗开始12秒后，你的队伍治疗12%最大生命值，并且敌人受到相当于8%最大生命值的真实伤害。", "成吨的属性": "你的队伍获得44生命值、4%物理加成、4%法术加成、4护甲、4魔法抗性、4%攻击速度和4法力值。", "成吨的属性！": "你的队伍获得88生命值、8%物理加成、8%法术加成、8护甲、8魔法抗性、8%攻击速度和8法力值。", "双子守护神": "如果你的第一排有且只有2个弈子，为他们提供100生命值、35护甲和35魔抗。", "纵深": "每有1名拥有相同羁绊的友军，这些弈子们就会获得1%物理加成、1%法术加成、1.5护甲和1.5魔法抗性。", "纵深 II": "每有1名拥有相同羁绊的友军，这些弈子们就会获得2%物理加成、2%法术加成、2护甲和2魔法抗性。", "纵深 III": "每有1名拥有相同羁绊的友军，这些弈子们就会获得3.5%物理加成、3.5%法术加成、3护甲和3魔法抗性。", "男爵幻域": "获得1件随机【坦克】装备。在战斗开始8秒后，你的队伍每秒获得4%额外物理加成和法术加成，持续至战斗结束。\n\n2025云顶之弈巴黎公开赛", "腰带溢流": "获得4个【巨人腰带】。你的【巨人腰带】提供+85额外生命值。", "泪流成河": "获得1个【女神之泪】。你的队伍获得1法力回复。对战开始12秒后，该数值提升至3。", "源计划植入": "你的弈子们只要携带了1件装备，就会获得100生命值和15%物理加成。获得1个【暴风大剑】。", "源计划上行链路": "你的弈子们只要携带了1件装备，就会获得100生命值和2法力回复。获得1个【女神之泪】。", "更要命的战刃": "获得1个【死亡之刃】。【死亡之刃】的携带者每参与击杀一次，【死亡之刃】就会永久获得1%物理加成。", "更要命的帽子": "获得1个【灭世者的死亡之帽】。【灭世者的死亡之帽】提供1法力回复，并且它的携带者每参与1次击杀，它就会永久获得1%法术加成。", "灵活": "获得1个随机纹章。在每个阶段开始时，获得1个随机纹章。你的队伍每携带一个纹章，就会获得18生命值。", "心之钢": "获得1个【坚定之心】。【坚定之心】的携带者每存活10秒，【坚定之心】就会额外获得18永久最大生命值。", "三相庇护": "立刻获得5金币。在3-7回合，获得1个【三相之力】。【三相之力】为同一排的友军提供相当于15%生命值的护盾值。\n\n2023【怪兽来袭】全球总决赛", "三幻神": "获得1个随机纹章。你的3费弈子们和携带着纹章的友军获得150生命值和12%攻击速度。\n\n2021【光明与黑暗】全球总决赛", "承诺之护": "获得1个【圣盾使的誓约】。【圣盾使的誓约】为其携带者提供自所有来源的20%额外法力值和175最大生命值。", "炽天使之拥": "获得1个【大天使之杖】。如果【大天使之杖】的携带者拥有110%或以上的法术加成，那么【大天使之杖】还会为其额外提供2法力回复。", "独自升级": "在接下来的5个战斗回合，你的小队规模为1，但你登场的那个弈子拥有巨幅提升过的各属性。该弈子的每次击杀都会使你获得1经验值。在此之后，获得2件基础装备。 请在条件页指定棋子并填写实际增量。", "单身板甲": "获得1个【石像鬼石板甲】。如果己方弈子在战斗开始时是所在排的唯一弈子并携带了【石像鬼石板甲】，该弈子获得17%最大生命值。", "救赎盔甲": "获得1个【振奋盔甲】。每5秒，【振奋盔甲】会为1格内的友军治疗8%已损失生命值。", "甜点": "获得1个【神器锻造器】。你的弈子每携带1件装备，你的队伍就会获得16生命值。", "大剑溢流": "获得4个【暴风大剑】。你的【暴风大剑】提供+4%攻击速度。", "金霖龙": "获得1个【大亨之铠】。携带【大亨之铠】的弈子们占用+1个弈子栏位，但获得600生命值和15%伤害减免。\n\n【大亨之铠】提供金币，以及战斗力。\n2022【巨龙之境】全球总决赛", "厨神阿福": "获得1个【金铲铲】。【金铲铲】和【金锅锅】系装备获得20%攻击速度和3法力回复。", "法杖溢流": "获得4个【无用大棒】。你的【无用大棒】提供+5%攻击速度。", "水乳交融": "获得1个随机羁绊的纹章和1个【成装锻造器】。拥有该羁绊的友军获得25%攻击速度。\n\n\n2025【双城之战2】全球总决赛", "彻夜摇滚": "【摇滚恶魔】弈子获得10%物理加成和法术加成。【地狱偶像】每存活2秒，他们还会再获得1%该加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。 偶像存活秒数由条件页指定。", "一枝独秀": "你【心之钢】的【本命】额外获得150%所有已激活的【心之钢】加成。获得1个【瑟提】、1个【凯隐】和1个【伊泽瑞尔】。", "小分队": "当你登场3个或更少的【心之钢】弈子时，将其加成提升125%。获得1个【瑟提】和1个【伊泽瑞尔】。", "各绽异彩，光芒万丈": "你的【离子火花】弈子获得5%物理加成和法术加成，每收到粉丝们赠送的50份【礼物】，该加成就会永久提升1%。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "夜空正被点亮": "每3秒，生命值最高的3个敌人会受到相当于5%最大生命值的魔法伤害。你每登场1个【离子火花】弈子，该伤害还会再提升1%。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "声浪高涨，心跳合拍": "【离子火花】弈子每合计消耗650法力值，所有【离子火花】弈子就会获得持续6秒的相当于10%最大生命值的护盾值。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "洗耳恭听": "你的【爵士乐】弈子从【爵士乐】羁绊中获得的生命值和伤害增幅提升150%。获得1个【卢锡安】和1个【加里奥】。", "叫嚣着狂乱的极致": "战斗开始时，你最强大的2个且身上的装备件数未达到3的【K/DA】弈子获得1件临时的推荐装备和30生命值。获得1个【妮蔻】和1个【莉莉娅】。 只加生命，临时装备请自行搭配。", "股东大会": "获得2个额外的【经纪人格】。位于【经纪人格】内的【经纪人】获得10%最大生命值和额外的50%格子加成。在4个回合后，获得1个【蕾欧娜】和2个【天才】弈子。", "股东大会+": "获得2个额外的【经纪人格】。位于【经纪人格】内的【经纪人】获得10%最大生命值和额外的50%格子加成。获得1个【蕾欧娜】和2个【天才】弈子。", "风暴聚集": "每次通过【五杀乐队】羁绊处决1个敌人时，你的【五杀乐队】弈子都会永久获得8生命值。获得1个【奥拉夫】、1个【纳尔】和1个【卡尔萨斯】。", "化痛苦为激情": "处于A面时，你每收集30【珠光贵气】，【真实伤害】弈子就会获得1%攻击速度和10生命值。处于B面时，输掉战斗后获得3金币。\n\n获得1个【凯南】、1个【奇亚娜】和1个【赛娜】。", "在剧院中永生": "最先阵亡的3名友军会变为雕像。当雕像阵亡时，其会使邻格的敌人陷入【沉醉】4秒。获得1个【卡特琳娜】和1个【烈娜塔·戈拉斯克】。 简化为阵亡时直接沉醉。", "救生员值班中": "获得1个【雷克顿】。你最强大的那个【雷克顿】成为一个物理战士。他在战斗开始时会惬意地晒着日光浴，但当1名友军陷入危险时会跳入战场。 只模拟每秒9%物理加成。", "终身黄铜": "每拥有1个黄铜级羁绊，你的队伍获得2.5%伤害增幅。", "终身黄铜 II": "每拥有1个黄铜级羁绊，你的队伍获得2.5%伤害增幅和2.5护甲与魔法抗性。", "挑战者的优雅": "在战斗开始时，友军会获得30%攻击速度，持续4秒。在参与击杀后，友军向他们的下一个目标冲刺，并再次获得此加成。", "发条增速器": "你的队伍在战斗中每过3秒就会获得12%攻击速度。", "珠光莲花": "你的队伍获得15%暴击几率和技能暴击。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "珠光莲花 II": "你的队伍获得25%暴击几率、10%暴击伤害和技能暴击。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "了解你的敌人": "你可以看到你下一回合将要和谁战斗。己方获得8%伤害增幅。如果你和你的对手有任何相同的已激活羁绊，则转而获得15%伤害增幅。", "正义报复": "获得2个【正义之手】。携带【正义之手】的友军获得技能暴击和15%暴击几率。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "联合作战": "每有1个已激活的非单人羁绊，你的队伍就会获得1.5%物理加成和1.5%法术加成。"},categories={"适应性头盔": "常规成装", "光明版适应性头盔": "光明装备", "法师纹章": "转职纹章", "大天使之杖": "常规成装", "光明版大天使之杖": "光明装备", "黎明圣盾": "奥恩神器", "黄昏圣盾": "奥恩神器", "枯萎珠宝": "奥恩神器", "帽子饮品": "奥恩神器", "黎明核心": "奥恩神器", "死亡蔑视": "奥恩神器", "永恒契约": "奥恩神器", "鱼骨头": "奥恩神器", "禁忌雕像": "奥恩神器", "投机者之刃": "奥恩神器", "金币收集者": "奥恩神器", "恶火小斧": "奥恩神器", "视界专注": "奥恩神器", "碎舰者": "奥恩神器", "三相之力": "奥恩神器", "巫妖之祸": "奥恩神器", "光盾徽章": "奥恩神器", "卢登的激荡": "奥恩神器", "魔蕴": "奥恩神器", "连指手套": "奥恩神器", "大亨之铠": "奥恩神器", "纳沃利烁刃": "奥恩神器", "疾射火炮": "奥恩神器", "探索者的护臂": "奥恩神器", "密银黎明": "奥恩神器", "狙击手的专注": "奥恩神器", "斯塔缇克电刃": "奥恩神器", "顽强不屈": "奥恩神器", "巨型九头蛇": "奥恩神器", "虚空护手": "奥恩神器", "智慧末刃": "奥恩神器", "中娅悖论": "奥恩神器", "饮血剑": "常规成装", "光明版饮血剑": "光明装备", "蓝霸符": "常规成装", "光明版蓝霸符": "光明装备", "护卫纹章": "转职纹章", "棘刺背心": "常规成装", "光明版棘刺背心": "光明装备", "能量圣杯": "辅助装", "编舞师纹章": "转职纹章", "暴风大剑": "基础散件", "锁子甲": "基础散件", "金锅锅": "基础散件", "巨人腰带": "基础散件", "无用大棒": "基础散件", "负极斗篷": "基础散件", "反曲之弓": "基础散件", "拳套": "基础散件", "金铲铲": "基础散件", "女神之泪": "基础散件", "冕卫": "常规成装", "棱彩版冕卫": "光明装备", "死亡之刃": "常规成装", "光明版死亡之刃": "光明装备", "摇滚恶魔纹章": "转职纹章", "巨龙之爪": "常规成装", "光明版巨龙之爪": "光明装备", "夜之锋刃": "常规成装", "光明版夜之锋刃": "光明装备", "薄暮法袍": "常规成装", "光明版薄暮法袍": "光明装备", "主唱纹章": "转职纹章", "石像鬼石板甲": "常规成装", "光明版石像鬼石板甲": "光明装备", "巨人杀手": "常规成装", "光明版巨人杀手": "光明装备", "高能流行纹章": "转职纹章", "鬼索的狂暴之刃": "常规成装", "光明版鬼索的狂暴之刃": "光明装备", "正义之手": "常规成装", "光明版正义之手": "光明装备", "心之钢纹章": "转职纹章", "海克斯科技枪刃": "常规成装", "光明版海克斯科技枪刃": "光明装备", "音乐制作人纹章": "转职纹章", "大触打击乐纹章": "转职纹章", "无尽之刃": "常规成装", "光明版无尽之刃": "光明装备", "离子火花纹章": "转职纹章", "光明版离子火花": "光明装备", "飞升护符": "奥恩神器", "爵士乐纹章": "转职纹章", "珠光护手": "常规成装", "光明版珠光护手": "光明装备", "主宰纹章": "转职纹章", "K/DA纹章": "转职纹章", "海妖之怒": "常规成装", "光明版海妖之怒": "光明装备", "最后的轻语": "常规成装", "光明版最后的轻语": "光明装备", "经纪人纹章": "转职纹章", "莫雷洛秘典": "常规成装", "光明版莫雷洛秘典": "光明装备", "舞者纹章": "转职纹章", "纳什之牙": "常规成装", "光明版纳什之牙": "光明装备", "海之歌纹章": "转职纹章", "五杀乐队纹章": "转职纹章", "圣盾使的誓约": "常规成装", "光明版圣盾使的誓约": "光明装备", "水银": "常规成装", "光明版水银": "光明装备", "灭世者的死亡之帽": "常规成装", "光明版灭世者的死亡之帽": "光明装备", "兰顿之兆": "辅助装", "红霸符": "常规成装", "光明版红霸符": "光明装备", "非主流纹章": "转职纹章", "朔极之矛": "常规成装", "光明版朔极之矛": "光明装备", "振奋盔甲": "常规成装", "光明版振奋盔甲": "光明装备", "坚定之心": "常规成装", "光明版坚定之心": "光明装备", "斯特拉克的挑战护手": "常规成装", "光明版斯特拉克的挑战护手": "光明装备", "强袭者的链枷": "常规成装", "光明版强袭者的链枷": "光明装备", "日炎斗篷": "常规成装", "光明版日炎斗篷": "光明装备", "迅击鼓手纹章": "转职纹章", "窃贼手套": "常规成装", "光明版窃贼手套": "光明装备", "泰坦的坚决": "常规成装", "光明版泰坦的坚决": "光明装备", "真实伤害纹章": "转职纹章", "古典乐纹章": "转职纹章", "虚空之杖": "常规成装", "光明版虚空之杖": "光明装备", "狂徒铠甲": "常规成装", "光明版狂徒铠甲": "光明装备", "基克的先驱": "辅助装", "天才纹章": "转职纹章"},levels={"法师": [[2, 4, 6], [2]], "护卫": [[2, 4, 6], [2]], "编舞师": [[2, 3, 4, 5], [2]], "合奏": [[3, 5], [3]], "安可": [[2, 4], [2]], "主唱": [[2, 4, 6], [2]], "音乐制作人": [[2, 4], [2]], "主宰": [[2, 4, 6], [2]], "经纪人": [[2, 3, 4], [2]], "舞者": [[2, 4, 6], [2]], "天才": [[2, 3, 4, 5], [2]], "非主流": [[2, 3, 4, 5], [2]], "迅击鼓手": [[2, 3, 4, 5], [2]], "花式射手": [[2, 3, 4], [2]], "说唱女王": [[1], []], "乡村音乐": [[1], []], "EMO": [[1], []], "一只怪乐团": [[1], []], "摇滚恶魔": [[3, 4, 5, 7], [3]], "唱片大亨": [[1], []], "电子舞曲": [[2], []], "合成器浪潮": [[1], []], "高能流行": [[2, 3, 4, 5], [2]], "灵罗吉他": [[1], []], "心之钢": [[1, 3, 5, 7], [1]], "国风": [[2, 3, 4], [2]], "大触打击乐": [[2, 3, 4], [2]], "离子火花": [[3, 5, 7, 10], [3]], "乐风仙子": [[1], []], "爵士乐": [[2, 3, 4], [2]], "K/DA": [[3, 5, 7, 10, 13, 15, 21], [3]], "作曲家": [[1], []], "8比特音乐": [[1], []], "马里亚奇": [[1], []], "迪斯科": [[1], []], "海之歌": [[3, 5, 7], [0]], "五杀乐队": [[3, 5, 7], [3]], "幻翎BOYS": [[1], []], "节奏大师": [[1], []], "R&B": [[1, 2], [1]], "独立音乐人": [[1], []], "明日新星": [[1], []], "超级巨星": [[1], []], "音乐总监": [[1], []], "气氛大王": [[1], []], "真实伤害": [[3, 5], [3, 3]], "探戈": [[1], []], "古典乐": [[2, 4, 6], [2]], "哥特": [[1], []]}
-Object.assign(hexDB,{"皮纳塔": "获得1个携带着3个【巨人腰带】的【训练假人】。你的【训练假人】每受到700伤害，就会掉落1金币。 请在棋子库手动放置假人或炼狱偶像。", "假人祭品": "获得1个拥有60%伤害减免的【训练假人】。在它存活时，你的弈子受到的所有伤害都会转移给该假人。 请在棋子库手动放置假人或炼狱偶像。", "假人化": "失去你棋盘上和备战席的所有弈子。获得1个【训练假人】，其生命值为失去的所有弈子总生命值的60%。【训练假人】每阶段获得1150生命值。获得1个随机【非坦克】2星2费弈子。 请在棋子库手动放置假人或炼狱偶像。", "高塔": "获得1个巨大的【训练假人】。每4秒，电击距离最近的3名敌人，造成5%最大生命值真实伤害。 请在棋子库手动放置假人或炼狱偶像。", "寄灭绝于偶像": "【摇滚恶魔】弈子或【地狱偶像】每参与2次击杀，就会为【地狱偶像】永久提供15生命值、2%物理加成和法术加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。 请在棋子库手动放置假人或炼狱偶像。", "举高点，提伯斯！我看不到舞台": "获得1个【安妮】并解锁【提伯斯】。你最强大的那个【安妮】成为一个魔法术师，在战斗开始时会跳到你最强大的那个【提伯斯】身上。 仅模拟转职与手填技能伤害，特殊动作未还原。", "齿痕": "获得1个【伊莉丝】。你最强大的那个【伊莉丝】成为一个魔法刺客，且可以噬咬敌人1次。她在获得击杀后，可以再次噬咬低生命值的敌人。 仅模拟转职与手填技能伤害，特殊动作未还原。", "他是电 他是光": "获得1个【凯南】。你最强大的那个【凯南】成为一个魔法刺客。他在获得击杀后，会永久增加其技能的真实伤害。 仅模拟转职与手填技能伤害，特殊动作未还原。", "我又蹦又唱": "获得1个【莉莉娅】。你最强大的那个【莉莉娅】成为一个魔法战士，围绕着棋盘蹦蹦跳跳，并造成可叠加的持续魔法伤害。 仅模拟转职与手填技能伤害，特殊动作未还原。", "狂斧渐强音": "获得1个【奥拉夫】。你最强大的那个【奥拉夫】成为一个远程物理射手。他的技能现在是单体目标技能，每次施放都会使该技能变得更强。 仅模拟转职与手填技能伤害，特殊动作未还原。", "爆梗重拳": "获得1个【瑟提】。你最强大的那个【瑟提】成为一个物理战士。他现在可以出拳处决敌人，并将其揍飞。 仅模拟转职与手填技能伤害，特殊动作未还原。"})
+const gearDB={'兹若特传送门':['开局召唤大型虚灵',{}],"适应性头盔": ["20 魔法抗性 3 法力回复", {"魔法抗性": 20.0, "法力回复": 3.0}], "光明版适应性头盔": ["40 魔法抗性 6 法力回复", {"魔法抗性": 40.0, "法力回复": 6.0}], "法师纹章": ["25% 法术强度", {"法术强度": 25.0}], "大天使之杖": ["30% 法术强度 1 法力回复", {"法术强度": 30.0, "法力回复": 1.0}], "光明版大天使之杖": ["60% 法术强度 2 法力回复", {"法术强度": 60.0, "法力回复": 2.0}], "黎明圣盾": ["400 生命值 50 护甲", {"生命值": 400.0, "护甲": 50.0}], "黄昏圣盾": ["400 生命值 70 魔法抗性", {"生命值": 400.0, "魔法抗性": 70.0}], "枯萎珠宝": ["20% 法术强度  2 法力回复", {"法术强度": 20.0, "法力回复": 2.0}], "帽子饮品": ["25% 攻击力 25% 法术强度 25% 攻击速度", {"攻击力": 25.0, "法术强度": 25.0, "攻击速度": 25.0}], "黎明核心": ["20% 攻击力 20% 法术强度 1 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "法力回复": 1.0}], "死亡蔑视": ["25% 攻击力 40 护甲 15% 攻击速度 25% 全能吸血", {"攻击力": 25.0, "护甲": 40.0, "攻击速度": 15.0, "全能吸血": 25.0}], "永恒契约": ["35% 法术强度 1 法力回复", {"法术强度": 35.0, "法力回复": 1.0}], "鱼骨头": ["35% 攻击力 25% 攻击速度", {"攻击力": 35.0, "攻击速度": 25.0}], "禁忌雕像": ["500 生命值 2 法力回复", {"生命值": 500.0, "法力回复": 2.0}], "投机者之刃": ["55% 攻击速度", {"攻击速度": 55.0}], "金币收集者": ["35% 攻击力 20% 暴击几率", {"攻击力": 35.0, "暴击几率": 20.0}], "恶火小斧": ["400 生命值 20% 全能吸血", {"生命值": 400.0, "全能吸血": 20.0}], "视界专注": ["250 生命值 20 护甲 20 魔法抗性 2 法力回复", {"生命值": 250.0, "护甲": 20.0, "魔法抗性": 20.0, "法力回复": 2.0}], "碎舰者": ["60 护甲 60 魔法抗性", {"护甲": 60.0, "魔法抗性": 60.0}], "三相之力": ["300 生命值 30% 攻击力 30% 法术强度 30 护甲 30 魔法抗性 130% 攻击速度", {"生命值": 300.0, "攻击力": 30.0, "法术强度": 30.0, "护甲": 30.0, "魔法抗性": 30.0, "攻击速度": 130.0}], "巫妖之祸": ["55% 法术强度 10% 攻击速度", {"法术强度": 55.0, "攻击速度": 10.0}], "光盾徽章": ["55 护甲 55 魔法抗性", {"护甲": 55.0, "魔法抗性": 55.0}], "卢登的激荡": ["55% 攻击力 55% 法术强度", {"攻击力": 55.0, "法术强度": 55.0}], "魔蕴": ["15% 攻击力 15% 法术强度 1 法力回复", {"攻击力": 15.0, "法术强度": 15.0, "法力回复": 1.0}], "连指手套": ["65% 攻击速度 15% 伤害增幅", {"攻击速度": 65.0, "伤害增幅": 15.0}], "大亨之铠": ["300 生命值", {"生命值": 300.0}], "纳沃利烁刃": ["10% 法术强度 20% 攻击速度", {"法术强度": 10.0, "攻击速度": 20.0}], "疾射火炮": ["55% 攻击速度 5% 伤害增幅", {"攻击速度": 55.0, "伤害增幅": 5.0}], "探索者的护臂": ["25% 法术强度 10 护甲 10 魔法抗性 20% 全能吸血", {"法术强度": 25.0, "护甲": 10.0, "魔法抗性": 10.0, "全能吸血": 20.0}], "密银黎明": ["150% 攻击力30 护甲30 魔法抗性30% 全能吸血", {"攻击力": 150.0, "护甲": 30.0, "魔法抗性": 30.0, "全能吸血": 30.0}], "狙击手的专注": ["20% 攻击力 20% 法术强度 20% 攻击速度 3 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "攻击速度": 20.0, "法力回复": 3.0}], "斯塔缇克电刃": ["25% 法术强度 40% 攻击速度", {"法术强度": 25.0, "攻击速度": 40.0}], "顽强不屈": ["500 生命值 20 护甲 20 魔法抗性", {"生命值": 500.0, "护甲": 20.0, "魔法抗性": 20.0}], "巨型九头蛇": ["300 生命值 20% 攻击力 20% 攻击速度", {"生命值": 300.0, "攻击力": 20.0, "攻击速度": 20.0}], "虚空护手": ["300 生命值 10% 伤害减免", {"生命值": 300.0, "伤害减免": 10.0}], "智慧末刃": ["300 生命值 20 护甲 20 魔法抗性 25% 攻击速度", {"生命值": 300.0, "护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 25.0}], "中娅悖论": ["25% 法术强度 25 护甲 25 魔法抗性", {"法术强度": 25.0, "护甲": 25.0, "魔法抗性": 25.0}], "饮血剑": ["15% 攻击力15% 法术强度20 魔法抗性20% 全能吸血", {"攻击力": 15.0, "法术强度": 15.0, "魔法抗性": 20.0, "全能吸血": 20.0}], "光明版饮血剑": ["30% 攻击力30% 法术强度40 魔法抗性40% 全能吸血", {"攻击力": 30.0, "法术强度": 30.0, "魔法抗性": 40.0, "全能吸血": 40.0}], "蓝霸符": ["15% 攻击力 15% 法术强度 6 法力回复", {"攻击力": 15.0, "法术强度": 15.0, "法力回复": 6.0}], "光明版蓝霸符": ["40% 攻击力 40% 法术强度 12 法力回复", {"攻击力": 40.0, "法术强度": 40.0, "法力回复": 12.0}], "护卫纹章": ["30 护甲 30 魔法抗性", {"护甲": 30.0, "魔法抗性": 30.0}], "棘刺背心": ["50 护甲", {"护甲": 50.0}], "光明版棘刺背心": ["100 护甲", {"护甲": 100.0}], "能量圣杯": ["150 生命值", {"生命值": 150.0}], "编舞师纹章": ["200 生命值 1 法力回复", {"生命值": 200.0, "法力回复": 1.0}], "暴风大剑": ["10% 攻击力", {"攻击力": 10.0}], "锁子甲": ["20 护甲", {"护甲": 20.0}], "金锅锅": [".……不然它怎么会在这里？", {}], "巨人腰带": ["150 生命值", {"生命值": 150.0}], "无用大棒": ["10% 法术强度", {"法术强度": 10.0}], "负极斗篷": ["20 魔法抗性", {"魔法抗性": 20.0}], "反曲之弓": ["10% 攻击速度", {"攻击速度": 10.0}], "拳套": ["20% 暴击几率", {"暴击几率": 20.0}], "金铲铲": ["它必须做点什么...", {}], "女神之泪": ["1 法力回复", {"法力回复": 1.0}], "冕卫": ["100 生命值 10% 法术强度 20 护甲", {"生命值": 100.0, "法术强度": 10.0, "护甲": 20.0}], "棱彩版冕卫": ["200 生命值 10% 法术强度 20 护甲", {"生命值": 200.0, "法术强度": 10.0, "护甲": 20.0}], "死亡之刃": ["60% 攻击力", {"攻击力": 60.0}], "光明版死亡之刃": ["100% 攻击力", {"攻击力": 100.0}], "摇滚恶魔纹章": ["250 生命值 15% 攻击速度 20% 暴击几率", {"生命值": 250.0, "攻击速度": 15.0, "暴击几率": 20.0}], "巨龙之爪": ["60 魔法抗性", {"魔法抗性": 60.0}], "光明版巨龙之爪": ["120 魔法抗性", {"魔法抗性": 120.0}], "夜之锋刃": ["10% 攻击力 10% 法术强度 20 护甲 15% 攻击速度", {"攻击力": 10.0, "法术强度": 10.0, "护甲": 20.0, "攻击速度": 15.0}], "光明版夜之锋刃": ["30% 攻击力 30% 法术强度 40 护甲 30% 攻击速度", {"攻击力": 30.0, "法术强度": 30.0, "护甲": 40.0, "攻击速度": 30.0}], "薄暮法袍": ["20 魔法抗性 250 生命值", {"魔法抗性": 20.0, "生命值": 250.0}], "光明版薄暮法袍": ["500 生命值 40 魔法抗性", {"生命值": 500.0, "魔法抗性": 40.0}], "主唱纹章": ["200 生命值", {"生命值": 200.0}], "石像鬼石板甲": ["100 生命值 25 护甲 25 魔法抗性", {"生命值": 100.0, "护甲": 25.0, "魔法抗性": 25.0}], "光明版石像鬼石板甲": ["400 生命值 50 护甲 50 魔法抗性", {"生命值": 400.0, "护甲": 50.0, "魔法抗性": 50.0}], "巨人杀手": ["15% 攻击力 15% 法术强度 15% 攻击速度 15% 伤害增幅", {"攻击力": 15.0, "法术强度": 15.0, "攻击速度": 15.0, "伤害增幅": 15.0}], "光明版巨人杀手": ["30% 攻击力 30% 法术强度 30% 攻击速度 30% 伤害增幅", {"攻击力": 30.0, "法术强度": 30.0, "攻击速度": 30.0, "伤害增幅": 30.0}], "高能流行纹章": ["250 生命值 20% 攻击速度", {"生命值": 250.0, "攻击速度": 20.0}], "鬼索的狂暴之刃": ["10% 法术强度 10% 攻击速度", {"法术强度": 10.0, "攻击速度": 10.0}], "光明版鬼索的狂暴之刃": ["20% 法术强度 25% 攻击速度", {"法术强度": 20.0, "攻击速度": 25.0}], "正义之手": ["20% 暴击几率 1 法力回复", {"暴击几率": 20.0, "法力回复": 1.0}], "光明版正义之手": ["40% 暴击几率 2 法力回复", {"暴击几率": 40.0, "法力回复": 2.0}], "心之钢纹章": ["20 护甲 20 魔法抗性 15% 攻击力 15% 法术强度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击力": 15.0, "法术强度": 15.0}], "海克斯科技枪刃": ["20% 攻击力 20% 法术强度 15% 全能吸血 1 法力回复", {"攻击力": 20.0, "法术强度": 20.0, "全能吸血": 15.0, "法力回复": 1.0}], "光明版海克斯科技枪刃": ["40% 攻击力 40% 法术强度 30% 全能吸血 2 法力回复", {"攻击力": 40.0, "法术强度": 40.0, "全能吸血": 30.0, "法力回复": 2.0}], "音乐制作人纹章": ["25% 攻击力", {"攻击力": 25.0}], "大触打击乐纹章": ["300 生命值 20% 攻击速度", {"生命值": 300.0, "攻击速度": 20.0}], "无尽之刃": ["35% 攻击力 35% 暴击几率", {"攻击力": 35.0, "暴击几率": 35.0}], "光明版无尽之刃": ["75% 攻击力 75% 暴击几率", {"攻击力": 75.0, "暴击几率": 75.0}], "离子火花纹章": ["20 护甲 20 魔法抗性 20% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 20.0}], "光明版离子火花": ["700 生命值 30% 法术强度 70 魔法抗性", {"生命值": 700.0, "法术强度": 30.0, "魔法抗性": 70.0}], "飞升护符": ["450 生命值 20% 攻击力 20% 法术强度", {"生命值": 450.0, "攻击力": 20.0, "法术强度": 20.0}], "爵士乐纹章": ["100 生命值 10% 攻击速度", {"生命值": 100.0, "攻击速度": 10.0}], "珠光护手": ["35% 法术强度 35% 暴击几率", {"法术强度": 35.0, "暴击几率": 35.0}], "光明版珠光护手": ["75% 法术强度 75% 暴击几率", {"法术强度": 75.0, "暴击几率": 75.0}], "主宰纹章": ["250 生命值", {"生命值": 250.0}], "K/DA纹章": ["100 生命值 10% 攻击力 10% 法术强度", {"生命值": 100.0, "攻击力": 10.0, "法术强度": 10.0}], "海妖之怒": ["10% 攻击力 20 魔法抗性 10% 攻击速度", {"攻击力": 10.0, "魔法抗性": 20.0, "攻击速度": 10.0}], "光明版海妖之怒": ["20% 攻击力 40 魔法抗性 20% 攻击速度", {"攻击力": 20.0, "魔法抗性": 40.0, "攻击速度": 20.0}], "最后的轻语": ["15% 攻击力 20% 攻击速度 20% 暴击几率", {"攻击力": 15.0, "攻击速度": 20.0, "暴击几率": 20.0}], "光明版最后的轻语": ["45% 攻击力 40% 攻击速度 40% 暴击几率", {"攻击力": 45.0, "攻击速度": 40.0, "暴击几率": 40.0}], "经纪人纹章": ["250 生命值 2 法力值", {"生命值": 250.0, "法力值": 2.0}], "莫雷洛秘典": ["150 生命值 20% 法术强度 1 法力回复", {"生命值": 150.0, "法术强度": 20.0, "法力回复": 1.0}], "光明版莫雷洛秘典": ["300 生命值 35% 法术强度 2 法力回复", {"生命值": 300.0, "法术强度": 35.0, "法力回复": 2.0}], "舞者纹章": ["20 护甲 20 魔法抗性 15% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 15.0}], "纳什之牙": ["150 生命值 15% 法术强度 10% 攻击速度 20% 暴击几率", {"生命值": 150.0, "法术强度": 15.0, "攻击速度": 10.0, "暴击几率": 20.0}], "光明版纳什之牙": ["300 生命值 30% 法术强度 20% 攻击速度 40% 暴击几率", {"生命值": 300.0, "法术强度": 30.0, "攻击速度": 20.0, "暴击几率": 40.0}], "海之歌纹章": ["250 生命值 2 法力回复", {"生命值": 250.0, "法力回复": 2.0}], "五杀乐队纹章": ["250 生命值 15% 攻击力 15% 法术强度", {"生命值": 250.0, "攻击力": 15.0, "法术强度": 15.0}], "圣盾使的誓约": ["25 护甲25 魔法抗性1 法力回复", {"护甲": 25.0, "魔法抗性": 25.0, "法力回复": 1.0}], "光明版圣盾使的誓约": ["50 护甲50 魔法抗性2 法力回复", {"护甲": 50.0, "魔法抗性": 50.0, "法力回复": 2.0}], "水银": ["20 魔法抗性 15% 攻击速度 20% 暴击几率", {"魔法抗性": 20.0, "攻击速度": 15.0, "暴击几率": 20.0}], "光明版水银": ["40 魔法抗性 40% 攻击速度 40% 暴击几率", {"魔法抗性": 40.0, "攻击速度": 40.0, "暴击几率": 40.0}], "灭世者的死亡之帽": ["60% 法术强度", {"法术强度": 60.0}], "光明版灭世者的死亡之帽": ["115% 法术强度", {"法术强度": 115.0}], "兰顿之兆": ["150 生命值", {"生命值": 150.0}], "红霸符": ["45% 攻击速度 3% 伤害增幅", {"攻击速度": 45.0, "伤害增幅": 3.0}], "光明版红霸符": ["80% 攻击速度 6% 伤害增幅", {"攻击速度": 80.0, "伤害增幅": 6.0}], "非主流纹章": ["20% 暴击几率", {"暴击几率": 20.0}], "朔极之矛": ["18% 攻击力18% 法术强度1 法力回复", {"攻击力": 18.0, "法术强度": 18.0, "法力回复": 1.0}], "光明版朔极之矛": ["35% 攻击力35% 法术强度2 法力回复", {"攻击力": 35.0, "法术强度": 35.0, "法力回复": 2.0}], "振奋盔甲": ["300 生命值10% 伤害减免2 法力回复", {"生命值": 300.0, "伤害减免": 10.0, "法力回复": 2.0}], "光明版振奋盔甲": ["700 生命值18% 伤害减免4 法力回复", {"生命值": 700.0, "伤害减免": 18.0, "法力回复": 4.0}], "坚定之心": ["250 生命值 20 护甲 20% 暴击几率", {"生命值": 250.0, "护甲": 20.0, "暴击几率": 20.0}], "光明版坚定之心": ["500 生命值 40 护甲 40% 暴击几率", {"生命值": 500.0, "护甲": 40.0, "暴击几率": 40.0}], "斯特拉克的挑战护手": ["300 生命值 45% 攻击力", {"生命值": 300.0, "攻击力": 45.0}], "光明版斯特拉克的挑战护手": ["600 生命值 90% 攻击力", {"生命值": 600.0, "攻击力": 90.0}], "强袭者的链枷": ["150 生命值 10% 攻击速度 20% 暴击几率 10% 伤害增幅", {"生命值": 150.0, "攻击速度": 10.0, "暴击几率": 20.0, "伤害增幅": 10.0}], "光明版强袭者的链枷": ["300 生命值 20% 攻击速度 40% 暴击几率 20% 伤害增幅", {"生命值": 300.0, "攻击速度": 20.0, "暴击几率": 40.0, "伤害增幅": 20.0}], "日炎斗篷": ["150 生命值 20 护甲", {"生命值": 150.0, "护甲": 20.0}], "光明版日炎斗篷": ["300 生命值 40 护甲", {"生命值": 300.0, "护甲": 40.0}], "迅击鼓手纹章": ["20% 攻击速度", {"攻击速度": 20.0}], "窃贼手套": ["150 生命值 20% 暴击几率", {"生命值": 150.0, "暴击几率": 20.0}], "光明版窃贼手套": ["150 生命值 20% 暴击几率", {"生命值": 150.0, "暴击几率": 20.0}], "泰坦的坚决": ["20 护甲 10% 攻击速度", {"护甲": 20.0, "攻击速度": 10.0}], "光明版泰坦的坚决": ["40 护甲 20% 攻击速度", {"护甲": 40.0, "攻击速度": 20.0}], "真实伤害纹章": ["150 生命值 10% 攻击力 10% 法术强度", {"生命值": 150.0, "攻击力": 10.0, "法术强度": 10.0}], "古典乐纹章": ["20 护甲 20 魔法抗性 20% 攻击速度", {"护甲": 20.0, "魔法抗性": 20.0, "攻击速度": 20.0}], "虚空之杖": ["35% 法术强度 15% 攻击速度 1 法力回复", {"法术强度": 35.0, "攻击速度": 15.0, "法力回复": 1.0}], "光明版虚空之杖": ["75% 法术强度 30% 攻击速度 2 法力回复", {"法术强度": 75.0, "攻击速度": 30.0, "法力回复": 2.0}], "狂徒铠甲": ["550 生命值", {"生命值": 550.0}], "光明版狂徒铠甲": ["1300 生命值", {"生命值": 1300.0}], "基克的先驱": ["150 生命值", {"生命值": 150.0}], "天才纹章": ["150 生命值 1 法力回复", {"生命值": 150.0, "法力回复": 1.0}]},hexDB={"双城赢家": "在战斗开始8秒后，晕眩所有敌方弈子1.5秒。在战斗18秒后，重复该效果。\n\n2024云顶之弈澳门公开赛", "悬枪济世": "获得1个【海克斯科技枪刃】。你的【海克斯科技枪刃】现在治疗友军时会以75%效能治疗第二个目标。", "飞升": "在战斗开始12秒后，你的弈子们会获得35%伤害增幅。", "部分飞升": "在战斗开始12秒后，你的弈子们会获得20%伤害增幅。", "乐队之战": "如果你拥有2支及以上的已激活乐队，你的队伍获得18%物理加成和法术加成。", "利落保镖": "己方弈子们获得15护甲和魔抗，该加成会提升2x玩家等级。\n\n2022【双城之战】全球总决赛", "拳击课程": "战斗开始时，前排每有1个友军，你的队伍获得30生命值。", "星界赐福": "你的队伍获得12%全能吸血。溢出的治疗量会转化为护盾，最高可达到200护盾值。", "星界赐福 II": "你的队伍获得18%全能吸血。溢出的治疗量会转化为护盾，最高可达到400护盾值。", "星界赐福 III": "你的队伍获得25%全能吸血。溢出的治疗量会转化为护盾，最高可达到1000护盾值。", "绝境反击": "每损失1玩家生命值，你的队伍获得4生命值和0.4%攻击速度。", "腐蚀": "前两排的敌人每2秒损失3护甲和魔抗。", "暴击符文": "获得8金币。你的队伍获得1%暴击几率。", "暴击符文+": "获得14金币。你的队伍获得1%暴击几率。", "好事成双": "如果你恰好登场了相同英雄的2个弈子，那么他们都会获得30%物理加成和法术加成、30护甲和魔法抗性。当你将弈子升至3星时，获得该英雄的1个2星弈子。", "宝宝学院": "你的队伍获得3%物理加成和法术加成。在每场玩家对战回合结束后，该加成提升1%。1费弈子们获得双倍该加成。", "电火花": "友军每受到4次攻击，会对附近的敌人造成25-80的(基于当前阶段)魔法伤害(1秒冷却)。", "电火花 II": "友军每受到4次攻击，就会对附近的敌人造成55-110(基于当前阶段)魔法伤害(1秒冷却)。", "战斗机编队 II": "你的战士和刺客移动得更快，并获得18%攻击速度。当生命值低于50%时，这些加成翻倍。", "战斗机编队": "你的战士和刺客移动得更快，并获得10%攻击速度。当生命值低于50%时，这些加成翻倍。", "C位的觉悟": "在战斗开始时处在前排中心的那个己方弈子获得15%伤害增幅和25%最大生命值。", "集中火力": "你的队伍获得10%物理加成。每5秒，他们额外获得4%。", "四之力": "获得一个随机4费弈子。该弈子每携带1件装备，你的队伍获得100生命值。", "大而有力": "己方队伍体型变大，获得225生命值和10%最大生命值。", "镀金钢铁": "获得2个5费弈子。如果你登场了至少一个5费弈子，你的1至4费弈子们获得8%伤害减免。\n\n2025【天下无双格斗大赛】全球总决赛", "玻璃大炮": "在后排开始战斗的弈子，在战斗开始时的生命值为80%，但会获得16%伤害增幅。", "玻璃大炮 II": "在后排开始战斗的弈子，在战斗开始时的生命值为80%，但会获得25%伤害增幅。", "拥抱": "战斗开始时：友军为其他邻格友军提供7护甲和魔法抗性。此效果可叠加。", "拥抱 II": "战斗开始时：友军为其他邻格友军提供10护甲和魔法抗性。此效果可叠加。", "治疗法球": "当1名敌人阵亡时，1名附近的友军治疗250生命值。", "治疗法球 II": "当1名敌人阵亡时，1名附近的友军治疗575生命值。", "坚守防线": "战斗开始时，你的前排每有1名友军，后2排的友军就会获得11%法术加成和11%物理加成。", "投资策略": "你每获得1利息，你的弈子们获得8永久最大生命值。立刻获得3金币。", "投资策略 II": "你每获得1利息，你的弈子们获得10永久最大生命值。你的最大利息增加2。立刻获得6金币。", "是我，宝贝！": "棋盘的右下角出现1个【冠军格】。在其中的弈子获得15%伤害增幅和15%攻击速度，并且其每参与5次击杀就会掉落1金币。\n\n2026【英雄联盟传奇】全球总决赛", "后期收益": "每个玩家战斗回合开始时，获得2经验值。你的5费弈子获得12%生命值和12%攻击速度。\n\n2025【赛博之城】全球总决赛", "科学狂人": "每名友军会随机变得更大或更小。\n\n变大的单位获得12%最大生命值、20%物理加成和法术加成。变小的单位获得11%伤害减免和20%攻击速度", "应急护甲": "没有携带任何装备的弈子们获得30护甲和魔法抗性。", "应急护甲 II": "没有携带任何装备的弈子们获得50护甲和魔法抗性。", "不侦察，不变阵": "在玩家对战回合登场参战后，弈子无法再回到备战席或出售。在玩家对战回合后，你的弈子们获得1%生命值、1%物理加成和法术加成。", "应急护盾": "你的队伍获得10护甲和魔法抗性。在生命值降至50%以下时，这个加成提升至40，持续至战斗结束。", "稀有珍藏": "你的棋盘上每有1个不同的可解锁弈子，你的队伍就会获得40生命值和3%攻击速度。", "灵魂唤醒": "战斗开始时：你的队伍每秒获得1.5%物理加成和法术加成，持续10秒。在最大层数时，造成10%额外真实伤害。", "属性叠属性": "立刻以及每过5个回合，获得2个提升属性的消耗品。 请在条件页指定棋子并填写实际增量。", "属性叠属性 II": "立刻以及每过5个回合，获得3个提升属性的消耗品。 请在条件页指定棋子并填写实际增量。", "奇异二重奏 II": "战斗开始时，你独立成对的友军获得5%伤害减免和8%伤害增幅。", "奇异二重奏 III": "战斗开始时，你独立成对的友军获得8%伤害减免和14%伤害增幅。", "奇异二重奏": "战斗开始时，你独立成对的友军获得3%伤害减免和5%伤害增幅。", "冲进舞池": "你和你的对手的前2排变为舞池。友军每在舞池中停留1秒，就会获得3%物理加成和法术加成。", "能量圣杯": "获得1个【能量圣杯】，该装备能提供25%法术加成和1法力回复给携带者和同一排2格内的友军。 以条件页指定棋子为中心，无需重复装备。", "兰顿之兆": "获得1个【兰顿之兆】，该装备能提供33护甲和魔法抗性给携带者和1格内的友军。 以条件页指定棋子为中心，无需重复装备。", "基克的先驱": "获得1个【基克的先驱】，该装备能提供33%攻击速度给携带者和同一排2格内的友军。 以条件页指定棋子为中心，无需重复装备。", "浓缩咖啡": "获得1个【反曲之弓】。你的队伍获得10%攻击速度。战斗开始12秒后，该加成提升至30%。", "Drop II": "战斗开始12秒后，你的队伍治疗16%最大生命值，并且敌人受到相当于12%最大生命值的真实伤害。", "Drop": "战斗开始12秒后，你的队伍治疗12%最大生命值，并且敌人受到相当于8%最大生命值的真实伤害。", "成吨的属性": "你的队伍获得44生命值、4%物理加成、4%法术加成、4护甲、4魔法抗性、4%攻击速度和4法力值。", "成吨的属性！": "你的队伍获得88生命值、8%物理加成、8%法术加成、8护甲、8魔法抗性、8%攻击速度和8法力值。", "双子守护神": "如果你的第一排有且只有2个弈子，为他们提供100生命值、35护甲和35魔抗。", "纵深": "每有1名拥有相同羁绊的友军，这些弈子们就会获得1%物理加成、1%法术加成、1.5护甲和1.5魔法抗性。", "纵深 II": "每有1名拥有相同羁绊的友军，这些弈子们就会获得2%物理加成、2%法术加成、2护甲和2魔法抗性。", "纵深 III": "每有1名拥有相同羁绊的友军，这些弈子们就会获得3.5%物理加成、3.5%法术加成、3护甲和3魔法抗性。", "男爵幻域": "获得1件随机【坦克】装备。在战斗开始8秒后，你的队伍每秒获得4%额外物理加成和法术加成，持续至战斗结束。\n\n2025云顶之弈巴黎公开赛", "腰带溢流": "获得4个【巨人腰带】。你的【巨人腰带】提供+85额外生命值。", "泪流成河": "获得1个【女神之泪】。你的队伍获得1法力回复。对战开始12秒后，该数值提升至3。", "源计划植入": "你的弈子们只要携带了1件装备，就会获得100生命值和15%物理加成。获得1个【暴风大剑】。", "源计划上行链路": "你的弈子们只要携带了1件装备，就会获得100生命值和2法力回复。获得1个【女神之泪】。", "更要命的战刃": "获得1个【死亡之刃】。【死亡之刃】的携带者每参与击杀一次，【死亡之刃】就会永久获得1%物理加成。", "更要命的帽子": "获得1个【灭世者的死亡之帽】。【灭世者的死亡之帽】提供1法力回复，并且它的携带者每参与1次击杀，它就会永久获得1%法术加成。", "灵活": "获得1个随机纹章。在每个阶段开始时，获得1个随机纹章。你的队伍每携带一个纹章，就会获得18生命值。", "心之钢": "获得1个【坚定之心】。【坚定之心】的携带者每存活10秒，【坚定之心】就会额外获得18永久最大生命值。", "三相庇护": "立刻获得5金币。在3-7回合，获得1个【三相之力】。【三相之力】为同一排的友军提供相当于15%生命值的护盾值。\n\n2023【怪兽来袭】全球总决赛", "三幻神": "获得1个随机纹章。你的3费弈子们和携带着纹章的友军获得150生命值和12%攻击速度。\n\n2021【光明与黑暗】全球总决赛", "承诺之护": "获得1个【圣盾使的誓约】。【圣盾使的誓约】为其携带者提供自所有来源的20%额外法力值和175最大生命值。", "炽天使之拥": "获得1个【大天使之杖】。如果【大天使之杖】的携带者拥有110%或以上的法术加成，那么【大天使之杖】还会为其额外提供2法力回复。", "独自升级": "在接下来的5个战斗回合，你的小队规模为1，但你登场的那个弈子拥有巨幅提升过的各属性。该弈子的每次击杀都会使你获得1经验值。在此之后，获得2件基础装备。 请在条件页指定棋子并填写实际增量。", "单身板甲": "获得1个【石像鬼石板甲】。如果己方弈子在战斗开始时是所在排的唯一弈子并携带了【石像鬼石板甲】，该弈子获得17%最大生命值。", "救赎盔甲": "获得1个【振奋盔甲】。每5秒，【振奋盔甲】会为1格内的友军治疗8%已损失生命值。", "甜点": "获得1个【神器锻造器】。你的弈子每携带1件装备，你的队伍就会获得16生命值。", "大剑溢流": "获得4个【暴风大剑】。你的【暴风大剑】提供+4%攻击速度。", "金霖龙": "获得1个【大亨之铠】。携带【大亨之铠】的弈子们占用+1个弈子栏位，但获得600生命值和15%伤害减免。\n\n【大亨之铠】提供金币，以及战斗力。\n2022【巨龙之境】全球总决赛", "厨神阿福": "获得1个【金铲铲】。【金铲铲】和【金锅锅】系装备获得20%攻击速度和3法力回复。", "法杖溢流": "获得4个【无用大棒】。你的【无用大棒】提供+5%攻击速度。", "水乳交融": "获得1个随机羁绊的纹章和1个【成装锻造器】。拥有该羁绊的友军获得25%攻击速度。\n\n\n2025【双城之战2】全球总决赛", "彻夜摇滚": "【摇滚恶魔】弈子获得10%物理加成和法术加成。【地狱偶像】每存活2秒，他们还会再获得1%该加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。", "一枝独秀": "你【心之钢】的【本命】额外获得150%所有已激活的【心之钢】加成。获得1个【瑟提】、1个【凯隐】和1个【伊泽瑞尔】。", "小分队": "当你登场3个或更少的【心之钢】弈子时，将其加成提升125%。获得1个【瑟提】和1个【伊泽瑞尔】。", "各绽异彩，光芒万丈": "你的【离子火花】弈子获得5%物理加成和法术加成，每收到粉丝们赠送的50份【礼物】，该加成就会永久提升1%。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "夜空正被点亮": "每3秒，生命值最高的3个敌人会受到相当于5%最大生命值的魔法伤害。你每登场1个【离子火花】弈子，该伤害还会再提升1%。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "声浪高涨，心跳合拍": "【离子火花】弈子每合计消耗650法力值，所有【离子火花】弈子就会获得持续6秒的相当于10%最大生命值的护盾值。获得1个【伊莉丝】、1个【芸阿娜】和1个【安妮】。", "洗耳恭听": "你的【爵士乐】弈子从【爵士乐】羁绊中获得的生命值和伤害增幅提升150%。获得1个【卢锡安】和1个【加里奥】。", "叫嚣着狂乱的极致": "战斗开始时，你最强大的2个且身上的装备件数未达到3的【K/DA】弈子获得1件临时的推荐装备和30生命值。获得1个【妮蔻】和1个【莉莉娅】。", "股东大会": "获得2个额外的【经纪人格】。位于【经纪人格】内的【经纪人】获得10%最大生命值和额外的50%格子加成。在4个回合后，获得1个【蕾欧娜】和2个【天才】弈子。", "股东大会+": "获得2个额外的【经纪人格】。位于【经纪人格】内的【经纪人】获得10%最大生命值和额外的50%格子加成。获得1个【蕾欧娜】和2个【天才】弈子。", "风暴聚集": "每次通过【五杀乐队】羁绊处决1个敌人时，你的【五杀乐队】弈子都会永久获得8生命值。获得1个【奥拉夫】、1个【纳尔】和1个【卡尔萨斯】。", "化痛苦为激情": "处于A面时，你每收集30【珠光贵气】，【真实伤害】弈子就会获得1%攻击速度和10生命值。处于B面时，输掉战斗后获得3金币。\n\n获得1个【凯南】、1个【奇亚娜】和1个【赛娜】。", "在剧院中永生": "最先阵亡的3名友军会变为雕像。当雕像阵亡时，其会使邻格的敌人陷入【沉醉】4秒。获得1个【卡特琳娜】和1个【烈娜塔·戈拉斯克】。", "救生员值班中": "获得1个【雷克顿】。你最强大的那个【雷克顿】成为一个物理战士。他在战斗开始时会惬意地晒着日光浴，但当1名友军陷入危险时会跳入战场。 按救援条件入场。", "终身黄铜": "每拥有1个黄铜级羁绊，你的队伍获得2.5%伤害增幅。", "终身黄铜 II": "每拥有1个黄铜级羁绊，你的队伍获得2.5%伤害增幅和2.5护甲与魔法抗性。", "挑战者的优雅": "在战斗开始时，友军会获得30%攻击速度，持续4秒。在参与击杀后，友军向他们的下一个目标冲刺，并再次获得此加成。", "发条增速器": "你的队伍在战斗中每过3秒就会获得12%攻击速度。", "珠光莲花": "你的队伍获得15%暴击几率和技能暴击。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "珠光莲花 II": "你的队伍获得25%暴击几率、10%暴击伤害和技能暴击。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "了解你的敌人": "你可以看到你下一回合将要和谁战斗。己方获得8%伤害增幅。如果你和你的对手有任何相同的已激活羁绊，则转而获得15%伤害增幅。", "正义报复": "获得2个【正义之手】。携带【正义之手】的友军获得技能暴击和15%暴击几率。\n\n【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "联合作战": "每有1个已激活的非单人羁绊，你的队伍就会获得1.5%物理加成和1.5%法术加成。"},categories={"适应性头盔": "常规成装", "光明版适应性头盔": "光明装备", "法师纹章": "转职纹章", "大天使之杖": "常规成装", "光明版大天使之杖": "光明装备", "黎明圣盾": "奥恩神器", "黄昏圣盾": "奥恩神器", "枯萎珠宝": "奥恩神器", "帽子饮品": "奥恩神器", "黎明核心": "奥恩神器", "死亡蔑视": "奥恩神器", "永恒契约": "奥恩神器", "鱼骨头": "奥恩神器", "禁忌雕像": "奥恩神器", "投机者之刃": "奥恩神器", "金币收集者": "奥恩神器", "恶火小斧": "奥恩神器", "视界专注": "奥恩神器", "碎舰者": "奥恩神器", "三相之力": "奥恩神器", "巫妖之祸": "奥恩神器", "光盾徽章": "奥恩神器", "卢登的激荡": "奥恩神器", "魔蕴": "奥恩神器", "连指手套": "奥恩神器", "大亨之铠": "奥恩神器", "纳沃利烁刃": "奥恩神器", "疾射火炮": "奥恩神器", "探索者的护臂": "奥恩神器", "密银黎明": "奥恩神器", "狙击手的专注": "奥恩神器", "斯塔缇克电刃": "奥恩神器", "顽强不屈": "奥恩神器", "巨型九头蛇": "奥恩神器", "虚空护手": "奥恩神器", "智慧末刃": "奥恩神器", "中娅悖论": "奥恩神器", "饮血剑": "常规成装", "光明版饮血剑": "光明装备", "蓝霸符": "常规成装", "光明版蓝霸符": "光明装备", "护卫纹章": "转职纹章", "棘刺背心": "常规成装", "光明版棘刺背心": "光明装备", "能量圣杯": "辅助装", "编舞师纹章": "转职纹章", "暴风大剑": "基础散件", "锁子甲": "基础散件", "金锅锅": "基础散件", "巨人腰带": "基础散件", "无用大棒": "基础散件", "负极斗篷": "基础散件", "反曲之弓": "基础散件", "拳套": "基础散件", "金铲铲": "基础散件", "女神之泪": "基础散件", "冕卫": "常规成装", "棱彩版冕卫": "光明装备", "死亡之刃": "常规成装", "光明版死亡之刃": "光明装备", "摇滚恶魔纹章": "转职纹章", "巨龙之爪": "常规成装", "光明版巨龙之爪": "光明装备", "夜之锋刃": "常规成装", "光明版夜之锋刃": "光明装备", "薄暮法袍": "常规成装", "光明版薄暮法袍": "光明装备", "主唱纹章": "转职纹章", "石像鬼石板甲": "常规成装", "光明版石像鬼石板甲": "光明装备", "巨人杀手": "常规成装", "光明版巨人杀手": "光明装备", "高能流行纹章": "转职纹章", "鬼索的狂暴之刃": "常规成装", "光明版鬼索的狂暴之刃": "光明装备", "正义之手": "常规成装", "光明版正义之手": "光明装备", "心之钢纹章": "转职纹章", "海克斯科技枪刃": "常规成装", "光明版海克斯科技枪刃": "光明装备", "音乐制作人纹章": "转职纹章", "大触打击乐纹章": "转职纹章", "无尽之刃": "常规成装", "光明版无尽之刃": "光明装备", "离子火花纹章": "转职纹章", "光明版离子火花": "光明装备", "飞升护符": "奥恩神器", "爵士乐纹章": "转职纹章", "珠光护手": "常规成装", "光明版珠光护手": "光明装备", "主宰纹章": "转职纹章", "K/DA纹章": "转职纹章", "海妖之怒": "常规成装", "光明版海妖之怒": "光明装备", "最后的轻语": "常规成装", "光明版最后的轻语": "光明装备", "经纪人纹章": "转职纹章", "莫雷洛秘典": "常规成装", "光明版莫雷洛秘典": "光明装备", "舞者纹章": "转职纹章", "纳什之牙": "常规成装", "光明版纳什之牙": "光明装备", "海之歌纹章": "转职纹章", "五杀乐队纹章": "转职纹章", "圣盾使的誓约": "常规成装", "光明版圣盾使的誓约": "光明装备", "水银": "常规成装", "光明版水银": "光明装备", "灭世者的死亡之帽": "常规成装", "光明版灭世者的死亡之帽": "光明装备", "兰顿之兆": "辅助装", "红霸符": "常规成装", "光明版红霸符": "光明装备", "非主流纹章": "转职纹章", "朔极之矛": "常规成装", "光明版朔极之矛": "光明装备", "振奋盔甲": "常规成装", "光明版振奋盔甲": "光明装备", "坚定之心": "常规成装", "光明版坚定之心": "光明装备", "斯特拉克的挑战护手": "常规成装", "光明版斯特拉克的挑战护手": "光明装备", "强袭者的链枷": "常规成装", "光明版强袭者的链枷": "光明装备", "日炎斗篷": "常规成装", "光明版日炎斗篷": "光明装备", "迅击鼓手纹章": "转职纹章", "窃贼手套": "常规成装", "光明版窃贼手套": "光明装备", "泰坦的坚决": "常规成装", "光明版泰坦的坚决": "光明装备", "真实伤害纹章": "转职纹章", "古典乐纹章": "转职纹章", "虚空之杖": "常规成装", "光明版虚空之杖": "光明装备", "狂徒铠甲": "常规成装", "光明版狂徒铠甲": "光明装备", "基克的先驱": "辅助装", "天才纹章": "转职纹章"},levels={"法师": [[2, 4, 6], [2]], "护卫": [[2, 4, 6], [2]], "编舞师": [[2, 3, 4, 5], [2]], "合奏": [[3, 5], [3]], "安可": [[2, 4], [2]], "主唱": [[2, 4, 6], [2]], "音乐制作人": [[2, 4], [2]], "主宰": [[2, 4, 6], [2]], "经纪人": [[2, 3, 4], [2]], "舞者": [[2, 4, 6], [2]], "天才": [[2, 3, 4, 5], [2]], "非主流": [[2, 3, 4, 5], [2]], "迅击鼓手": [[2, 3, 4, 5], [2]], "花式射手": [[2, 3, 4], [2]], "说唱女王": [[1], []], "乡村音乐": [[1], []], "EMO": [[1], []], "一只怪乐团": [[1], []], "摇滚恶魔": [[3, 4, 5, 7], [3]], "唱片大亨": [[1], []], "电子舞曲": [[2], []], "合成器浪潮": [[1], []], "高能流行": [[2, 3, 4, 5], [2]], "灵罗吉他": [[1], []], "心之钢": [[1, 3, 5, 7], [1]], "国风": [[2, 3, 4], [2]], "大触打击乐": [[2, 3, 4], [2]], "离子火花": [[3, 5, 7, 10], [3]], "乐风仙子": [[1], []], "爵士乐": [[2, 3, 4], [2]], "K/DA": [[3, 5, 7, 10, 13, 15, 21], [3]], "作曲家": [[1], []], "8比特音乐": [[1], []], "马里亚奇": [[1], []], "迪斯科": [[1], []], "海之歌": [[3, 5, 7], [0]], "五杀乐队": [[3, 5, 7], [3]], "幻翎BOYS": [[1], []], "节奏大师": [[1], []], "R&B": [[1, 2], [1]], "独立音乐人": [[1], []], "明日新星": [[1], []], "超级巨星": [[1], []], "音乐总监": [[1], []], "气氛大王": [[1], []], "真实伤害": [[3, 5], [3, 3]], "探戈": [[1], []], "古典乐": [[2, 4, 6], [2]], "哥特": [[1], []]}
+Object.assign(hexDB,{"皮纳塔": "获得1个携带着3个【巨人腰带】的【训练假人】。你的【训练假人】每受到700伤害，就会掉落1金币。", "假人祭品": "获得1个拥有60%伤害减免的【训练假人】。在它存活时，你的弈子受到的所有伤害都会转移给该假人。", "假人化": "失去你棋盘上和备战席的所有弈子。获得1个【训练假人】，其生命值为失去的所有弈子总生命值的60%。【训练假人】每阶段获得1150生命值。获得1个随机【非坦克】2星2费弈子。", "高塔": "获得1个巨大的【训练假人】。每4秒，电击距离最近的3名敌人，造成5%最大生命值真实伤害。", "寄灭绝于偶像": "【摇滚恶魔】弈子或【地狱偶像】每参与2次击杀，就会为【地狱偶像】永久提供15生命值、2%物理加成和法术加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。", "举高点，提伯斯！我看不到舞台": "获得1个【安妮】并解锁【提伯斯】。你最强大的那个【安妮】成为一个魔法术师，在战斗开始时会跳到你最强大的那个【提伯斯】身上。", "齿痕": "获得1个【伊莉丝】。你最强大的那个【伊莉丝】成为一个魔法刺客，且可以噬咬敌人1次。她在获得击杀后，可以再次噬咬低生命值的敌人。", "他是电 他是光": "获得1个【凯南】。你最强大的那个【凯南】成为一个魔法刺客。他在获得击杀后，会永久增加其技能的真实伤害。", "我又蹦又唱": "获得1个【莉莉娅】。你最强大的那个【莉莉娅】成为一个魔法战士，围绕着棋盘蹦蹦跳跳，并造成可叠加的持续魔法伤害。", "狂斧渐强音": "获得1个【奥拉夫】。你最强大的那个【奥拉夫】成为一个远程物理射手。他的技能现在是单体目标技能，每次施放都会使该技能变得更强。", "爆梗重拳": "获得1个【瑟提】。你最强大的那个【瑟提】成为一个物理战士。他现在可以出拳处决敌人，并将其揍飞。"})
+Object.assign(hexDB,{"幸运手套": "【窃贼手套】总会为你的弈子们提供理想的装备。获得2个【拳套】和4金币。", "幸运手套+": "【窃贼手套】总会为你的弈子们提供理想的装备。立刻获得2个【拳套】，然后在4场玩家对战后获得另一个。", "盔甲架": "获得1个【训练假人】，其携带着1个总能刷新出坦克装备的【窃贼手套】。", "在剧院中永生": "最先阵亡的3名友军会变为雕像。当雕像阵亡时，其会使邻格的敌人陷入【沉醉】4秒。获得1个【卡特琳娜】和1个【烈娜塔·戈拉斯克】。", "叫嚣着狂乱的极致": "战斗开始时，你最强大的2个且身上的装备件数未达到3的【K/DA】弈子获得1件临时的推荐装备和30生命值。获得1个【妮蔻】和1个【莉莉娅】。", "彻夜摇滚": "【摇滚恶魔】弈子获得10%物理加成和法术加成。【地狱偶像】每存活2秒，他们还会再获得1%该加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。", "寄灭绝于偶像": "【摇滚恶魔】弈子或【地狱偶像】每参与2次击杀，就会为【地狱偶像】永久提供15生命值、2%物理加成和法术加成。获得1个【韦鲁斯】、1个【奥拉夫】和1个【卡蜜尔】。", "假人祭品": "获得1个拥有60%伤害减免的【训练假人】。在它存活时，你的弈子受到的所有伤害都会转移给该假人。", "假人化": "失去你棋盘上和备战席的所有弈子。获得1个【训练假人】，其生命值为失去的所有弈子总生命值的60%。【训练假人】每阶段获得1150生命值。获得1个随机【非坦克】2星2费弈子。", "高塔": "获得1个巨大的【训练假人】。每4秒，电击距离最近的3名敌人，造成5%最大生命值真实伤害。", "皮纳塔": "获得1个携带着3个【巨人腰带】的【训练假人】。你的【训练假人】每受到700伤害，就会掉落1金币。"})
+hexDB.在剧院中永生+=' 雕像默认取原最大生命的 25%，双抗默认 0，可修改。'
+hexDB.叫嚣着狂乱的极致+=' 按定位推荐，胜率模拟在匹配装备池中抽取。'
+for(const k of ['幸运手套','幸运手套+'])hexDB[k]+=' 按定位从推荐池中选取。'
+for(const k of ['盔甲架','皮纳塔','高塔','假人祭品','假人化'])hexDB[k]+=' 自动补假人，可改生命和站位。'
+hexDB.假人化+=' 请在条件页输入献祭总生命与已过阶段，棋盘只摆献祭后阵容。'
+hexDB.科学狂人='大体型 +12% 最大生命、20% 双攻。小体型 +11% 减伤、20% 攻速。逐帧按格固定，胜率按局随机。'
+hexDB.独自升级='仅登场一个英雄时生效，持续 5 场。+525 生命、50% 双攻、150% 攻速、10% 暴击、30% 增伤、20% 减伤及 20% 全能吸血。击杀记录经验，已过战斗数在条件页填写。'
+hexDB.电火花='友军每受 4 次普攻，电击附近敌人，冷却 1 秒。按 1 至 4 阶段取 25/40/60/80，之后沿用末档。'
+hexDB['电火花 II']='友军每受 4 次普攻，电击附近敌人，冷却 1 秒。按 1 至 4 阶段取 55/55/85/110，之后沿用末档。'
+
+for(const k of ['股东大会','股东大会+'])hexDB[k]+=' 可在聚光灯中指定全部格子，未填时优先给经纪人。'
+Object.assign(hexDB,{"兹若特传送门": "获得1个【兹若特传送门】，该装备能召唤1个大型虚灵。", "金色炊具": "在每回合开始时，所有携带【金锅锅】或【金铲铲】系装备的友军都会为相距最近的弈子提供70永久生命值。获得1个【金锅锅】。", "有用之材": "未携带装备的弈子们在阵亡时有45%几率掉落1金币。", "生涯规划": "获得1个【经纪人纹章】和1个【蕾欧娜】。每当弈子从【经纪人】处获得加成时，你都有40%几率获得1金币。<br><br>从【经纪人】羁绊中收集到35金币后，获得1个【蒙多医生】和1个【狂徒铠甲】。", "舞蹈派对": "当你赢得战斗时，每有1个存活的弈子，就会有5%几率掉落1金币。每登场1个【编舞师】，该几率还会再提升15%。获得2个【编舞师】。", "光明无赖": "获得1个【光明版窃贼手套】。其能为携带者每回合随机配备2件光明武器。"})
+hexDB.兹若特传送门+=' 默认指定棋子为携带者，需留装备格。虚灵按阶段估算，可改面板。'
+hexDB.金色炊具+=' 自动计算本回合，历史加成按棋子面板补入。'
+hexDB.光明无赖+=' 指定棋子需空装。已装备时不会重复发放。'
 let team=[[],[]]
+for(const [n,[key,role,r,cap,info]] of Object.entries(heroInfo))hexDB[key]=n+' · '+role+'。'+info+' 默认射程 '+r+'，蓝耗暂估 '+cap+'，可在羁绊与条件中修改。'
+
 function prep(a){
  let m=a.gear={},q=k=>m[k]||0,H=k=>team[a.s].includes(k),x={}
  for(let i of a.items||[]){m[i]=q(i)+1;for(let [k,v] of Object.entries(gearDB[i][1]))x[k]=(x[k]||0)+v}
@@ -803,7 +1014,7 @@ function prep(a){
  let glass=(row(a.p)<2||row(a.p)>5)?(H('玻璃大炮')?.16:0)+(H('玻璃大炮 II')?.25:0):0
  if(glass)a.hp*=.8
  a.amp=glass+(x.伤害增幅||0)/100;a.reduce=(x.伤害减免||0)/100
- a.reg=(x.法力回复||0)+(link?2:0);a.rate=1+.15*q('适应性头盔');a.haste=(x.攻击速度||0)/100
+ a.reg=(x.法力回复||0)+(link?2:0);a.rate=1+.15*q('适应性头盔')+(H('承诺之护')&&q('圣盾使的誓约')?.2:0);a.haste=(x.攻击速度||0)/100
  if(a.cap>4)a.mp=Math.min(a.cap,a.mp+(10*q('蓝霸符')+20*q('圣盾使的誓约'))*a.rate)
  a.ph0=(x.攻击力||0)/100+(imp?.15:0)+(tank?0:.1*q('适应性头盔'));a.ap0=(x.法术强度||0)/100+(tank?0:.1*q('适应性头盔'))
  a.crit=Math.min(1,.25+(x.暴击几率||0)/100);a.spellCrit=q('无尽之刃')+q('珠光护手');a.critD=.4+.1*Math.max(0,a.spellCrit-1)
@@ -812,7 +1023,8 @@ function prep(a){
  a.focus=H('集中火力');a.asc=(H('飞升')?.35:0)+(H('部分飞升')?.2:0);a.orb=(H('治疗法球')?250:0)+(H('治疗法球 II')?575:0)
  a.boost=1+.25*q('冕卫');a.crown=a.itemShield=a.max*(.2*q('冕卫')-.1*q('棱彩版冕卫'))*a.boost;a.extra=a.scorch=a.titan=a.critMeter=a.hide=0;a.flails=[]
 }
-const effects={"适应性头盔": "从所有来源中获得额外的15%法力值。携带者获得基于其角色定位的一个额外加成：  坦克和战士：获得80护甲和魔法抗性。  其它角色定位：获得10%物理加成和法术加成。", "光明版适应性头盔": "从所有来源中获得额外的30%法力值。携带者获得基于其角色定位的一个额外加成：  坦克和战士：获得80护甲和魔法抗性。  其它角色定位：获得35%物理加成和法术加成。", "法师纹章": "携带者获得【法师】羁绊。  在击杀时获得10法力值。", "大天使之杖": "在战斗期间，每5秒获得20%法术加成。", "光明版大天使之杖": "在战斗期间，每5秒获得40%法术加成。", "黎明圣盾": "每2.5秒，从1格内的敌人处偷取3护甲，并治疗相当于携带者20%护甲值的生命值。 如果还携带了【黄昏圣盾】，则转而每1.25秒触发这件装备的效果。 治疗效果基于阶段提升。", "黄昏圣盾": "每2.5秒，从1格内的敌人处偷取3魔抗，并造成相当于携带者18%魔抗值的魔法伤害。  如果还携带了【黎明圣盾】，则转而每1.25秒触发这件装备的效果。  造成的伤害基于阶段提升。", "枯萎珠宝": "造成魔法伤害时会将目标的魔法抗性削减3。如果目标的魔法抗性是0，则转而为携带者提供2法力值。  持续伤害每0.5秒仅能在每个敌人身上触发1次该效果。", "帽子饮品": "携带者在每次参与击杀后戴上1顶帽子。携带者从每顶帽子中获得1%物理加成和法术加成。阵亡时，失去20%总帽子数。  ", "黎明核心": "携带者施放技能所消耗的法力值降低10。后续每次施放技能时，会使所消耗的法力值降低5%，直至最小值15。", "死亡蔑视": "携带者受到伤害的50%会转而在4秒内作为非致命伤害逐渐承受。  ", "永恒契约": "每场战斗仅触发1次：绑定最大生命值最高的那个己方弈子。如果该友军阵亡，则获得10法力回复和40%法术加成。  当该友军使用其技能时，则获得10法力值。每6秒，为该友军提供相当于携带者200%法术加成的护盾值。", "鱼骨头": "携带者的攻击会瞄准随机的敌人。获得+2攻击距离。", "禁忌雕像": "护盾效果会将其40%的护盾值转化为最大生命值作为替代。", "投机者之刃": "获得1%x你金币存款的额外攻击速度（在30金币时达到最大值）。  每次攻击有6%几率掉落1金币。  ", "金币收集者": "攻击和技能会处决生命值低于最大生命值12%的目标。处决有25%几率掉落1金币。  ", "恶火小斧": "攻击造成相当于携带者最大生命值3%的额外物理伤害。每损失1%生命值，获得1.5%攻击速度。", "视界专注": "将一名敌人眩晕时会引发闪电对其进行打击，造成相当于其30%最大生命值的魔法伤害。", "碎舰者": "战斗开始时：如果邻格内没有友军，获得500生命值、15%物理加成和15%法术加成。", "三相之力": "成吨的一切！", "巫妖之祸": "携带者在每次技能施放后的第一次攻击造成200/300/400/500/600额外魔法伤害。 这个伤害基于阶段数提升。", "光盾徽章": "每3秒，为生命值百分比最低的友军提供持续5秒的护盾，护盾值相当于携带者70%的护甲与魔法抗性总和。  阵亡时，为所有友军提供该护盾。", "卢登的激荡": "在击杀目标时，会对与目标相距最近的两个敌人造成魔法伤害，伤害值为过量伤害的100%外加130。", "魔蕴": "在战斗中首次施放技能后，在5秒内持续回复共110法力值。", "连指手套": "将携带者缩小，为其提供移动速度提升并免疫缓速、灼烧、以及重伤。  缓速：降低攻击速度。 灼烧：每秒造成目标一部分最大生命值的真实伤害。 重伤：降低受到的治疗效果。", "大亨之铠": "在承受伤害时提供1护甲、1魔抗和3生命值，这个效果至多叠加至35次。  在满层时，提供金币1金币并且每11秒继续提供金币1金币。  这局游戏已生成的金币：-  ", "纳沃利烁刃": "攻击提供4%可叠加的攻击速度。每3次攻击还会提供2%物理加成和2%法术加成。", "疾射火炮": "获得+1攻击距离，并且这个距离会在携带者每击败一个敌人时提升1。", "探索者的护臂": "参与击杀后会使携带者的护甲、魔抗和法术加成提升20。", "密银黎明": "为携带者提供免疫晕眩，并且携带者的攻击可以使目标晕眩0.8秒。  携带者的攻击速度被锁定在0.5。", "狙击手的专注": "在对抗相距4格或更远的目标们时获得40%伤害增幅。", "斯塔缇克电刃": "每第3次攻击对6名敌人造成15+携带者35%法术加成的额外魔法伤害。", "顽强不屈": "携带者的移动速度大幅降低。  获得15%最大生命值、不可阻挡效果，并将当前目标拉到近战距离。", "巨型九头蛇": "攻击对目标和邻格敌人造成相当于携带者最大生命值2%外加4%物理加成的额外物理伤害。", "虚空护手": "储存30%最大生命值且每秒再额外储存2.5%。阵亡时，释放相当于已储存生命值的魔法伤害，由4格内的敌人均摊。  ", "智慧末刃": "攻击造成25/45/65/85/100额外魔法伤害。治疗携带者，数额为造成所有魔法伤害的25%。 此伤害基于阶段提升。", "中娅悖论": "每场战斗仅触发1次：在40%生命值时，携带者获得持续3秒的免疫伤害、不可阻挡和不可被选取效果。  ", "饮血剑": "每场战斗仅触发1次：在50%生命值时，获得相当于25%最大生命值的护盾值。在该效果触发后，获得15%全能吸血，持续至战斗结束。", "光明版饮血剑": "每场战斗仅触发1次：在50%生命值时，获得相当于50%最大生命值的护盾值。在该效果触发后，获得30%全能吸血，持续至战斗结束。", "蓝霸符": "战斗开始时：获得10法力值。", "光明版蓝霸符": "战斗开始时：获得20法力值。", "护卫纹章": "携带者获得【护卫】羁绊。  获得相当于20%总护甲的物理加成和相当于20%总魔法抗性的法术加成。", "棘刺背心": "获得6%最大生命值。  减免来自攻击的5%伤害。在被任一攻击命中时，对邻格所有敌人造成100魔法伤害。  冷却时间：2秒", "光明版棘刺背心": "获得12%最大生命值。  使来自攻击的伤害降低10%。在被任一攻击命中时，对邻格所有敌人造成200魔法伤害。  冷却时间：2秒", "能量圣杯": "提供25%法术加成和1法力回复给携带者和同一排2格内的友军。", "编舞师纹章": "携带者获得【编舞师】羁绊，并根据其位于前2排还是后2排获得额外加成。  前排：提升25%治疗量和护盾值。  后排：20%攻击速度和额外移动速度。  难以捉摸 - 无法被打造。", "暴风大剑": "攻击力 +10%物理加成", "锁子甲": "护甲 +20护甲", "金锅锅": "基础属性", "巨人腰带": "生命值 +150生命值", "无用大棒": "法术强度 +10%法术加成", "负极斗篷": "魔法抗性 +20魔抗", "反曲之弓": "攻击速度+10%攻击速度", "拳套": "暴击几率+20%暴击几率", "金铲铲": "基础属性", "女神之泪": "法力回复 +1法力回复", "冕卫": "战斗开始时：获得持续8秒的相当于20%最大生命值的护盾值。  携带者获得的所有治疗量和护盾值提升25%。", "棱彩版冕卫": "战斗开始时：获得持续8秒的相当于30%最大生命值的护盾值。  携带者获得的所有治疗量和护盾值提升50%。", "死亡之刃": "从所有来源中获得15%额外物理加成。", "光明版死亡之刃": "从所有来源中获得30%额外物理加成。", "摇滚恶魔纹章": "携带者获得【摇滚恶魔】羁绊。", "巨龙之爪": "获得6%最大生命值。每2秒，回复2.5%最大生命值。", "光明版巨龙之爪": "获得28%最大生命值。  每2秒，回复5%最大生命值。", "夜之锋刃": "在40%生命值时，短暂变为不可被选取状态、摆脱负面效果并回复15%已损失生命值。", "光明版夜之锋刃": "在40%生命值时，短暂变为不可被选取状态、摆脱负面效果并治疗所有已损失生命值。", "薄暮法袍": "2格内的敌人们会被施加30%护甲击碎。在战斗的最初15秒获得15护甲和魔抗。  护甲击碎：降低护甲值", "光明版薄暮法袍": "3格内的敌人们会被施加30%护甲击碎。在战斗的最初20秒获得50护甲和魔抗。  护甲击碎：降低护甲值", "主唱纹章": "携带者获得【主唱】羁绊。  每过5秒，携带者的下次攻击会造成相当于其12%最大生命值的魔法伤害。", "石像鬼石板甲": "每有一个敌人以携带者为目标，携带者就会获得10护甲和10魔抗。", "光明版石像鬼石板甲": "每有一个敌人以携带者为目标，携带者就会获得20护甲和20魔抗。", "巨人杀手": "对抗坦克时获得15%额外伤害增幅。", "光明版巨人杀手": "对抗坦克时获得30%额外伤害增幅。", "高能流行纹章": "携带者获得【高能流行】羁绊。  难以捉摸 - 无法被打造。", "鬼索的狂暴之刃": "每秒获得7%可叠加的攻击速度。", "光明版鬼索的狂暴之刃": "每秒获得16%可叠加的攻击速度。", "正义之手": "获得2个效果： • 18%物理加成和18%法术加成。 • 12%全能吸血。  生命值高于50%时，物理加成和法术加成翻倍。生命值低于50%时，全能吸血翻倍。", "光明版正义之手": "获得2个效果： • 35%物理加成和35%法术加成。 • 25%全能吸血。  生命值高于50%时，物理加成和法术加成翻倍。生命值低于50%时，全能吸血翻倍。", "心之钢纹章": "携带者获得【心之钢】羁绊。  【本命】效果：获得每种【心之钢】加成的125%。", "海克斯科技枪刃": "为生命值百分比最低的友军提供相当于造成伤害值20%的治疗。  友军治疗：-", "光明版海克斯科技枪刃": "为生命值百分比最低的友军提供相当于造成伤害40%的治疗。  友军治疗：-", "音乐制作人纹章": "携带者获得【音乐制作人】羁绊。  变为1个额外的【金曲制作人】。", "大触打击乐纹章": "携带者获得【大触打击乐】羁绊。", "无尽之刃": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "光明版无尽之刃": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "离子火花纹章": "携带者获得【离子火花】羁绊。", "光明版离子火花": "对2格内的敌人们施加30%魔抗击碎。在敌人施放一次技能时，对该敌人造成相当于其300%法力值消耗的魔法伤害。  魔抗击碎：降低魔法抗性", "飞升护符": "在22秒后，获得100%最大生命值、12法力回复和120%伤害增幅，持续到战斗环节结束。", "爵士乐纹章": "携带者获得【爵士乐】羁绊。  难以捉摸 - 无法被打造。", "珠光护手": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "光明版珠光护手": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "主宰纹章": "携带者获得【主宰】羁绊，以及不可阻挡效果。  携带者每拥有1000最大生命值，就会获得5%伤害增幅。  难以捉摸 - 无法被打造。", "K/DA纹章": "携带者获得【K/DA】羁绊。", "海妖之怒": "每次攻击提供3.5%可叠加物理加成，最多叠加15次。攻击15次后，获得15%攻击速度。", "光明版海妖之怒": "每次普攻提供7%可叠加物理加成，最多叠加15次。攻击15次后，获得30%攻击速度。", "最后的轻语": "普攻和技能伤害都会对目标施加持续3秒的30%护甲击碎。这个效果不会叠加。  护甲击碎：降低护甲值", "光明版最后的轻语": "攻击和技能伤害都会对目标施加持续至战斗环节结束的30%护甲击碎。这个效果不会叠加。  护甲击碎：降低护甲值", "经纪人纹章": "携带者获得【经纪人】羁绊。  在施放技能时，将携带者消耗法力值的20%提供给位于【聚光灯格】内的友军。  难以捉摸 - 无法被打造。", "莫雷洛秘典": "攻击和技能的伤害对敌人们造成持续10秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "光明版莫雷洛秘典": "攻击和技能的伤害对敌人们造成持续10秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "舞者纹章": "携带者获得【舞者】羁绊。  基于敌人的已损失生命值，对其造成至多40%额外伤害。", "纳什之牙": "每次普攻提供2额外法力值，如果暴击则提升至4额外法力值。", "光明版纳什之牙": "每次普攻提供4额外法力值，如果暴击则提升至6额外法力值。", "海之歌纹章": "携带者获得【海之歌】羁绊。", "五杀乐队纹章": "携带者获得【五杀乐队】羁绊。", "圣盾使的誓约": "战斗开始时：获得20法力值。  生命值达到40%时，获得15法力值和相当于20%最大生命值的护盾值。", "光明版圣盾使的誓约": "战斗开始时：获得40法力值。  生命值达到40%时，获得30法力值和相当于最大生命值50%的护盾值。", "水银": "在战斗的最初18秒内获得不可阻挡效果。  每秒获得3%可叠加的攻击速度。", "光明版水银": "在战斗的最初45秒内获得不可阻挡效果。  每秒获得6%可叠加的攻击速度。", "灭世者的死亡之帽": "从所有来源中获得15%额外法术加成。", "光明版灭世者的死亡之帽": "从所有来源中获得30%额外法术加成。", "兰顿之兆": "提供33护甲和魔法抗性给携带者和1格内的友军。", "红霸符": "攻击和技能的伤害对敌人们造成持续5秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "光明版红霸符": "攻击和技能的伤害对敌人们造成持续5秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "非主流纹章": "携带者获得【非主流】羁绊。  暴击有50%几率造成40%额外暴击伤害。", "朔极之矛": "每次普攻提供5额外法力值。", "光明版朔极之矛": "每次攻击提供10 额外法力值。", "振奋盔甲": "每秒回复2%已损失生命值。", "光明版振奋盔甲": "每秒回复4%已损失生命值。", "坚定之心": "获得5%伤害减免。在高于50%生命值时，转而获得15%伤害减免。", "光明版坚定之心": "获得10%伤害减免。在高于50%生命值时，转而获得30%伤害减免。", "斯特拉克的挑战护手": "在60%生命值时，获得相当于携带者40%最大生命值的护盾值，在4秒内快速衰减。", "光明版斯特拉克的挑战护手": "在60%生命值时，获得相当于携带者80%最大生命值的护盾值，在6秒内快速衰减。", "强袭者的链枷": "暴击提供持续5秒的5%伤害增幅，可叠加至多4次。", "光明版强袭者的链枷": "暴击提供持续5秒的10%伤害增幅，可叠加至多4次。", "日炎斗篷": "获得8%最大生命值。  每过2秒，对2格内的一名敌人施加持续10秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果。", "光明版日炎斗篷": "获得16%最大生命值。  每过2秒，对2格内的一名敌人施加持续10秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果。", "迅击鼓手纹章": "携带者获得【迅击鼓手】羁绊。 攻击造成12/22/33/42/50额外真实伤害。 伤害基于阶段数提升。", "窃贼手套": "按初始站位固定抽取两件同级装备。占用三格。", "光明版窃贼手套": "按初始站位固定抽取两件同级装备。占用三格。", "泰坦的坚决": "在攻击或受到伤害时获得2%物理加成和法术加成，至多可叠加25次。  在叠满层数后，获得15%最大生命值，并获得不可阻挡效果。", "光明版泰坦的坚决": "在攻击或受到伤害时获得4%物理加成和法术加成，至多可叠加25次。  在叠满层数后，获得30%最大生命值，并获得不可阻挡效果。", "真实伤害纹章": "携带者获得【真实伤害】羁绊。  难以捉摸 - 无法被打造。", "古典乐纹章": "携带者获得【古典乐】羁绊。被其技能命中的敌人会陷入沉醉3秒。  陷入【沉醉】的敌人会为【古典乐】弈子提供加成。", "虚空之杖": "攻击和技能伤害都会对目标施加持续5秒的30%魔抗击碎。这个效果不会叠加。  魔抗击碎：降低魔法抗性", "光明版虚空之杖": "攻击和技能伤害都会对目标施加持续至战斗环节结束的30%魔抗击碎。这个效果不会叠加。  魔抗击碎：降低魔法抗性", "狂徒铠甲": "获得18%最大生命值。", "光明版狂徒铠甲": "获得36%最大生命值。", "基克的先驱": "提供33%攻击速度给携带者和同一排2格内的友军。", "天才纹章": "施法每消耗15法力，提升1%最大生命。"}
+categories['兹若特传送门']='辅助装备'
+const effects={'兹若特传送门':'召唤大型虚灵，生命、攻击按阶段估算，可在羁绊与条件中指定。',"适应性头盔": "从所有来源中获得额外的15%法力值。携带者获得基于其角色定位的一个额外加成：  坦克和战士：获得80护甲和魔法抗性。  其它角色定位：获得10%物理加成和法术加成。", "光明版适应性头盔": "从所有来源中获得额外的30%法力值。携带者获得基于其角色定位的一个额外加成：  坦克和战士：获得80护甲和魔法抗性。  其它角色定位：获得35%物理加成和法术加成。", "法师纹章": "携带者获得【法师】羁绊。  在击杀时获得10法力值。", "大天使之杖": "在战斗期间，每5秒获得20%法术加成。", "光明版大天使之杖": "在战斗期间，每5秒获得40%法术加成。", "黎明圣盾": "每2.5秒，从1格内的敌人处偷取3护甲，并治疗相当于携带者20%护甲值的生命值。 如果还携带了【黄昏圣盾】，则转而每1.25秒触发这件装备的效果。 治疗效果基于阶段提升。", "黄昏圣盾": "每2.5秒，从1格内的敌人处偷取3魔抗，并造成相当于携带者18%魔抗值的魔法伤害。  如果还携带了【黎明圣盾】，则转而每1.25秒触发这件装备的效果。  造成的伤害基于阶段提升。", "枯萎珠宝": "造成魔法伤害时会将目标的魔法抗性削减3。如果目标的魔法抗性是0，则转而为携带者提供2法力值。  持续伤害每0.5秒仅能在每个敌人身上触发1次该效果。", "帽子饮品": "携带者在每次参与击杀后戴上1顶帽子。携带者从每顶帽子中获得1%物理加成和法术加成。阵亡时，失去20%总帽子数。  ", "黎明核心": "携带者施放技能所消耗的法力值降低10。后续每次施放技能时，会使所消耗的法力值降低5%，直至最小值15。", "死亡蔑视": "携带者受到伤害的50%会转而在4秒内作为非致命伤害逐渐承受。  ", "永恒契约": "每场战斗仅触发1次：绑定最大生命值最高的那个己方弈子。如果该友军阵亡，则获得10法力回复和40%法术加成。  当该友军使用其技能时，则获得10法力值。每6秒，为该友军提供相当于携带者200%法术加成的护盾值。", "鱼骨头": "携带者的攻击会瞄准随机的敌人。获得+2攻击距离。", "禁忌雕像": "护盾效果会将其40%的护盾值转化为最大生命值作为替代。", "投机者之刃": "获得1%x你金币存款的额外攻击速度（在30金币时达到最大值）。  每次攻击有6%几率掉落1金币。  ", "金币收集者": "攻击和技能会处决生命值低于最大生命值12%的目标。处决有25%几率掉落1金币。  ", "恶火小斧": "攻击造成相当于携带者最大生命值3%的额外物理伤害。每损失1%生命值，获得1.5%攻击速度。", "视界专注": "将一名敌人眩晕时会引发闪电对其进行打击，造成相当于其30%最大生命值的魔法伤害。", "碎舰者": "战斗开始时：如果邻格内没有友军，获得500生命值、15%物理加成和15%法术加成。", "三相之力": "成吨的一切！", "巫妖之祸": "携带者在每次技能施放后的第一次攻击造成200/300/400/500/600额外魔法伤害。 这个伤害基于阶段数提升。", "光盾徽章": "每3秒，为生命值百分比最低的友军提供持续5秒的护盾，护盾值相当于携带者70%的护甲与魔法抗性总和。  阵亡时，为所有友军提供该护盾。", "卢登的激荡": "在击杀目标时，会对与目标相距最近的两个敌人造成魔法伤害，伤害值为过量伤害的100%外加130。", "魔蕴": "在战斗中首次施放技能后，在5秒内持续回复共110法力值。", "连指手套": "将携带者缩小，为其提供移动速度提升并免疫缓速、灼烧、以及重伤。  缓速：降低攻击速度。 灼烧：每秒造成目标一部分最大生命值的真实伤害。 重伤：降低受到的治疗效果。", "大亨之铠": "在承受伤害时提供1护甲、1魔抗和3生命值，这个效果至多叠加至35次。  在满层时，提供金币1金币并且每11秒继续提供金币1金币。  这局游戏已生成的金币：-  ", "纳沃利烁刃": "攻击提供4%可叠加的攻击速度。每3次攻击还会提供2%物理加成和2%法术加成。", "疾射火炮": "获得+1攻击距离，并且这个距离会在携带者每击败一个敌人时提升1。", "探索者的护臂": "参与击杀后会使携带者的护甲、魔抗和法术加成提升20。", "密银黎明": "为携带者提供免疫晕眩，并且携带者的攻击可以使目标晕眩0.8秒。  携带者的攻击速度被锁定在0.5。", "狙击手的专注": "在对抗相距4格或更远的目标们时获得40%伤害增幅。", "斯塔缇克电刃": "每第3次攻击对6名敌人造成15+携带者35%法术加成的额外魔法伤害。", "顽强不屈": "携带者的移动速度大幅降低。  获得15%最大生命值、不可阻挡效果，并将当前目标拉到近战距离。", "巨型九头蛇": "攻击对目标和邻格敌人造成相当于携带者最大生命值2%外加4%物理加成的额外物理伤害。", "虚空护手": "储存30%最大生命值且每秒再额外储存2.5%。阵亡时，释放相当于已储存生命值的魔法伤害，由4格内的敌人均摊。  ", "智慧末刃": "攻击造成25/45/65/85/100额外魔法伤害。治疗携带者，数额为造成所有魔法伤害的25%。 此伤害基于阶段提升。", "中娅悖论": "每场战斗仅触发1次：在40%生命值时，携带者获得持续3秒的免疫伤害、不可阻挡和不可被选取效果。  ", "饮血剑": "每场战斗仅触发1次：在50%生命值时，获得相当于25%最大生命值的护盾值。在该效果触发后，获得15%全能吸血，持续至战斗结束。", "光明版饮血剑": "每场战斗仅触发1次：在50%生命值时，获得相当于50%最大生命值的护盾值。在该效果触发后，获得30%全能吸血，持续至战斗结束。", "蓝霸符": "战斗开始时：获得10法力值。", "光明版蓝霸符": "战斗开始时：获得20法力值。", "护卫纹章": "携带者获得【护卫】羁绊。  获得相当于20%总护甲的物理加成和相当于20%总魔法抗性的法术加成。", "棘刺背心": "获得6%最大生命值。  减免来自攻击的5%伤害。在被任一攻击命中时，对邻格所有敌人造成100魔法伤害。  冷却时间：2秒", "光明版棘刺背心": "获得12%最大生命值。  使来自攻击的伤害降低10%。在被任一攻击命中时，对邻格所有敌人造成200魔法伤害。  冷却时间：2秒", "能量圣杯": "提供25%法术加成和1法力回复给携带者和同一排2格内的友军。", "编舞师纹章": "携带者获得【编舞师】羁绊，并根据其位于前2排还是后2排获得额外加成。  前排：提升25%治疗量和护盾值。  后排：20%攻击速度和额外移动速度。  难以捉摸 - 无法被打造。", "暴风大剑": "攻击力 +10%物理加成", "锁子甲": "护甲 +20护甲", "金锅锅": "基础属性", "巨人腰带": "生命值 +150生命值", "无用大棒": "法术强度 +10%法术加成", "负极斗篷": "魔法抗性 +20魔抗", "反曲之弓": "攻击速度+10%攻击速度", "拳套": "暴击几率+20%暴击几率", "金铲铲": "基础属性", "女神之泪": "法力回复 +1法力回复", "冕卫": "战斗开始时：获得持续8秒的相当于20%最大生命值的护盾值。  携带者获得的所有治疗量和护盾值提升25%。", "棱彩版冕卫": "战斗开始时：获得持续8秒的相当于30%最大生命值的护盾值。  携带者获得的所有治疗量和护盾值提升50%。", "死亡之刃": "从所有来源中获得15%额外物理加成。", "光明版死亡之刃": "从所有来源中获得30%额外物理加成。", "摇滚恶魔纹章": "携带者获得【摇滚恶魔】羁绊。", "巨龙之爪": "获得6%最大生命值。每2秒，回复2.5%最大生命值。", "光明版巨龙之爪": "获得28%最大生命值。  每2秒，回复5%最大生命值。", "夜之锋刃": "在40%生命值时，短暂变为不可被选取状态、摆脱负面效果并回复15%已损失生命值。", "光明版夜之锋刃": "在40%生命值时，短暂变为不可被选取状态、摆脱负面效果并治疗所有已损失生命值。", "薄暮法袍": "2格内的敌人们会被施加30%护甲击碎。在战斗的最初15秒获得15护甲和魔抗。  护甲击碎：降低护甲值", "光明版薄暮法袍": "3格内的敌人们会被施加30%护甲击碎。在战斗的最初20秒获得50护甲和魔抗。  护甲击碎：降低护甲值", "主唱纹章": "携带者获得【主唱】羁绊。  每过5秒，携带者的下次攻击会造成相当于其12%最大生命值的魔法伤害。", "石像鬼石板甲": "每有一个敌人以携带者为目标，携带者就会获得10护甲和10魔抗。", "光明版石像鬼石板甲": "每有一个敌人以携带者为目标，携带者就会获得20护甲和20魔抗。", "巨人杀手": "对抗坦克时获得15%额外伤害增幅。", "光明版巨人杀手": "对抗坦克时获得30%额外伤害增幅。", "高能流行纹章": "携带者获得【高能流行】羁绊。  难以捉摸 - 无法被打造。", "鬼索的狂暴之刃": "每秒获得7%可叠加的攻击速度。", "光明版鬼索的狂暴之刃": "每秒获得16%可叠加的攻击速度。", "正义之手": "获得2个效果： • 18%物理加成和18%法术加成。 • 12%全能吸血。  生命值高于50%时，物理加成和法术加成翻倍。生命值低于50%时，全能吸血翻倍。", "光明版正义之手": "获得2个效果： • 35%物理加成和35%法术加成。 • 25%全能吸血。  生命值高于50%时，物理加成和法术加成翻倍。生命值低于50%时，全能吸血翻倍。", "心之钢纹章": "携带者获得【心之钢】羁绊。  【本命】效果：获得每种【心之钢】加成的125%。", "海克斯科技枪刃": "为生命值百分比最低的友军提供相当于造成伤害值20%的治疗。  友军治疗：-", "光明版海克斯科技枪刃": "为生命值百分比最低的友军提供相当于造成伤害40%的治疗。  友军治疗：-", "音乐制作人纹章": "携带者获得【音乐制作人】羁绊。  变为1个额外的【金曲制作人】。", "大触打击乐纹章": "携带者获得【大触打击乐】羁绊。", "无尽之刃": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "光明版无尽之刃": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "离子火花纹章": "携带者获得【离子火花】羁绊。", "光明版离子火花": "对2格内的敌人们施加30%魔抗击碎。在敌人施放一次技能时，对该敌人造成相当于其300%法力值消耗的魔法伤害。  魔抗击碎：降低魔法抗性", "飞升护符": "在22秒后，获得100%最大生命值、12法力回复和120%伤害增幅，持续到战斗环节结束。", "爵士乐纹章": "携带者获得【爵士乐】羁绊。  难以捉摸 - 无法被打造。", "珠光护手": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "光明版珠光护手": "获得技能暴击。  【技能暴击】：技能伤害可以造成暴击。额外的【技能暴击】提供10%暴击伤害。", "主宰纹章": "携带者获得【主宰】羁绊，以及不可阻挡效果。  携带者每拥有1000最大生命值，就会获得5%伤害增幅。  难以捉摸 - 无法被打造。", "K/DA纹章": "携带者获得【K/DA】羁绊。", "海妖之怒": "每次攻击提供3.5%可叠加物理加成，最多叠加15次。攻击15次后，获得15%攻击速度。", "光明版海妖之怒": "每次普攻提供7%可叠加物理加成，最多叠加15次。攻击15次后，获得30%攻击速度。", "最后的轻语": "普攻和技能伤害都会对目标施加持续3秒的30%护甲击碎。这个效果不会叠加。  护甲击碎：降低护甲值", "光明版最后的轻语": "攻击和技能伤害都会对目标施加持续至战斗环节结束的30%护甲击碎。这个效果不会叠加。  护甲击碎：降低护甲值", "经纪人纹章": "携带者获得【经纪人】羁绊。  在施放技能时，将携带者消耗法力值的20%提供给位于【聚光灯格】内的友军。  难以捉摸 - 无法被打造。", "莫雷洛秘典": "攻击和技能的伤害对敌人们造成持续10秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "光明版莫雷洛秘典": "攻击和技能的伤害对敌人们造成持续10秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "舞者纹章": "携带者获得【舞者】羁绊。  基于敌人的已损失生命值，对其造成至多40%额外伤害。", "纳什之牙": "每次普攻提供2额外法力值，如果暴击则提升至4额外法力值。", "光明版纳什之牙": "每次普攻提供4额外法力值，如果暴击则提升至6额外法力值。", "海之歌纹章": "携带者获得【海之歌】羁绊。", "五杀乐队纹章": "携带者获得【五杀乐队】羁绊。", "圣盾使的誓约": "战斗开始时：获得20法力值。  生命值达到40%时，获得15法力值和相当于20%最大生命值的护盾值。", "光明版圣盾使的誓约": "战斗开始时：获得40法力值。  生命值达到40%时，获得30法力值和相当于最大生命值50%的护盾值。", "水银": "在战斗的最初18秒内获得不可阻挡效果。  每秒获得3%可叠加的攻击速度。", "光明版水银": "在战斗的最初45秒内获得不可阻挡效果。  每秒获得6%可叠加的攻击速度。", "灭世者的死亡之帽": "从所有来源中获得15%额外法术加成。", "光明版灭世者的死亡之帽": "从所有来源中获得30%额外法术加成。", "兰顿之兆": "提供33护甲和魔法抗性给携带者和1格内的友军。", "红霸符": "攻击和技能的伤害对敌人们造成持续5秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "光明版红霸符": "攻击和技能的伤害对敌人们造成持续5秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果", "非主流纹章": "携带者获得【非主流】羁绊。  暴击有50%几率造成40%额外暴击伤害。", "朔极之矛": "每次普攻提供5额外法力值。", "光明版朔极之矛": "每次攻击提供10 额外法力值。", "振奋盔甲": "每秒回复2%已损失生命值。", "光明版振奋盔甲": "每秒回复4%已损失生命值。", "坚定之心": "获得5%伤害减免。在高于50%生命值时，转而获得15%伤害减免。", "光明版坚定之心": "获得10%伤害减免。在高于50%生命值时，转而获得30%伤害减免。", "斯特拉克的挑战护手": "在60%生命值时，获得相当于携带者40%最大生命值的护盾值，在4秒内快速衰减。", "光明版斯特拉克的挑战护手": "在60%生命值时，获得相当于携带者80%最大生命值的护盾值，在6秒内快速衰减。", "强袭者的链枷": "暴击提供持续5秒的5%伤害增幅，可叠加至多4次。", "光明版强袭者的链枷": "暴击提供持续5秒的10%伤害增幅，可叠加至多4次。", "日炎斗篷": "获得8%最大生命值。  每过2秒，对2格内的一名敌人施加持续10秒的1%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果。", "光明版日炎斗篷": "获得16%最大生命值。  每过2秒，对2格内的一名敌人施加持续10秒的2%灼烧效果和33%重伤效果。  灼烧：每秒造成目标一部分最大生命值的真实伤害 重伤：降低受到的治疗效果。", "迅击鼓手纹章": "携带者获得【迅击鼓手】羁绊。 攻击造成12/22/33/42/50额外真实伤害。 伤害基于阶段数提升。", "窃贼手套": "按初始站位固定抽取两件同级装备。占用三格。", "光明版窃贼手套": "按初始站位固定抽取两件同级装备。占用三格。", "泰坦的坚决": "在攻击或受到伤害时获得2%物理加成和法术加成，至多可叠加25次。  在叠满层数后，获得15%最大生命值，并获得不可阻挡效果。", "光明版泰坦的坚决": "在攻击或受到伤害时获得4%物理加成和法术加成，至多可叠加25次。  在叠满层数后，获得30%最大生命值，并获得不可阻挡效果。", "真实伤害纹章": "携带者获得【真实伤害】羁绊。  难以捉摸 - 无法被打造。", "古典乐纹章": "携带者获得【古典乐】羁绊。被其技能命中的敌人会陷入沉醉3秒。  陷入【沉醉】的敌人会为【古典乐】弈子提供加成。", "虚空之杖": "攻击和技能伤害都会对目标施加持续5秒的30%魔抗击碎。这个效果不会叠加。  魔抗击碎：降低魔法抗性", "光明版虚空之杖": "攻击和技能伤害都会对目标施加持续至战斗环节结束的30%魔抗击碎。这个效果不会叠加。  魔抗击碎：降低魔法抗性", "狂徒铠甲": "获得18%最大生命值。", "光明版狂徒铠甲": "获得36%最大生命值。", "基克的先驱": "提供33%攻击速度给携带者和同一排2格内的友军。", "天才纹章": "施法每消耗15法力，提升1%最大生命。"}
 const curves=[[0,1.8,3.6,5.2,6.8,8.4,10,11.6,13.2,14.6,16],[0,3.5,7,10.2,13.4,16.2,19,21.5,24,26,28],[0,3.2,6.4,9.4,12.4,14.9,17.4,19.7,22,24,26],[0,2,4,6,8,10,12,13.6,15.2,16.6,18]],channels=['生命值','物理加成','法术加成','击杀掉金'],palette=['#65dfbe','#ff947c','#bfa4ff','#f5cb74'],standardAS=[0,5,10,20,30,30,30]
 const capDB=t=>({2:10,3:16,4:18}[t]||0),sumMix=a=>a.reduce((x,y)=>x+y,0),pct=x=>Number((100*x).toFixed(3))+'%'
 function validMix(arr,t){let remain=capDB(t);return (arr||[0,0,0,0]).map(n=>{let x=Math.min(remain,10,Math.max(0,Math.round(n)));remain-=x;return x})}
@@ -903,16 +1115,32 @@ function showTraits(){
  if(lastBadge!=b){$('badges').innerHTML=b;lastBadge=b}
 }
 function settings(i){
- stop();let p=params[i],s=summaries[i],list={reach:'花射单跳距离（估）',ric:'3/4 花射倍率 %',giftEvery:'每几轮信封附礼物（估）',ghp:'恶鬼基础生命（估）',gad:'恶鬼攻击（估）',heat:'高能流行热度',promo:'累计三星个数',lv:'玩家等级',gold:'存款',lost:'已损玩家血量',turn:'累计回合 / 假人已过阶段',int:'累计利息',unlock:'不同解锁单位数',kills:'装备 / 偶像累计参与击杀',ten:'坚定之心累计十秒数',gifts:'离子礼物数',exec:'五杀累计处决数',bling:'珠光贵气',music:'神秘乐器数量',signed:'已签约累计击杀',hat:'已有帽子数',range:'专属射程（0 沿用）',cap:'专属蓝耗（0 沿用）',spell:'专属单次伤害',rock:'地狱偶像存活秒数',hp:'指定单位额外生命',def:'额外双抗',as:'额外攻速 %',ad:'额外物理 %',ap:'额外法强 %',reg:'额外每秒回蓝'}
+ stop();let p=params[i],s=summaries[i],list={reach:'花射单跳距离（估）',ric:'3/4 花射倍率 %',giftEvery:'每几轮信封附礼物（估）',ghp:'恶鬼基础生命（估）',gad:'恶鬼攻击（估）',heat:'高能流行热度',promo:'累计三星个数',lv:'玩家等级',gold:'存款',lost:'已损玩家血量',turn:'累计回合 / 假人已过阶段',int:'累计利息',unlock:'不同解锁单位数',kills:'装备 / 偶像累计参与击杀',ten:'坚定之心累计十秒数',gifts:'离子礼物数',exec:'五杀累计处决数',bling:'珠光贵气',music:'神秘乐器数量',signed:'已签约累计击杀',hat:'已有帽子数',range:'专属射程（0 自动）',cap:'专属蓝耗（0 估算）',spell:'专属主伤害（0 自动）',voidHP:'虚灵生命（0 按阶段估算）',voidAD:'虚灵攻击（0 按阶段估算）',soloRounds:'独自升级已过战斗数',dummyBase:'假人基础生命（0 自动估算）',statueHp:'雕像生命（0 估为原生命 25%）',statueDef:'雕像双抗（估）',spent:'声浪高涨已攒蓝量',kennenKills:'凯南累计击杀',lostHp:'假人化已献祭总生命',cornerKills:'冠军格已有参与击杀',hp:'指定单位额外生命',def:'额外双抗',as:'额外攻速 %',ad:'额外物理 %',ap:'额外法强 %',reg:'额外每秒回蓝'}
  let opt=(k,title,ls)=>'<label>'+title+'<select style="width:100%" name="'+k+'">'+ls.map(z=>'<option '+(z==p[k]?'selected':'')+' value="'+z+'">'+(z||'未指定')+'</option>').join('')+'</select></label>'
- modal(T[i]+' · 羁绊与条件','<small>同名只计一次，K/DA 取同名最高星。* 只计人数。非单人羁绊 '+s.multi+' 个，黄铜 '+s.bronze+' 个。基础规则取 LUM.GG，热更新优先。</small><div style="max-height:32vh;overflow:auto;margin:10px 0">'+Object.entries(s.ct).sort(([a],[b])=>Number(!!s.t[b])-Number(!!s.t[a])).map(([k,v])=>'<details><summary style="cursor:pointer;padding:5px;color:'+(s.t[k]?'#60e5c3':'#9baec5')+'">'+k+'　'+v+(k=='K/DA'?' 星':' 人')+' · '+(s.t[k]?'已开 '+s.t[k]:'未开')+'　'+(levels[k][0].find(n=>n>v)?'差 '+(levels[k][0].find(n=>n>v)-v):'最高档')+'</summary><small>'+frames[0].filter(a=>a.s==i&&has(a,k)).map(a=>a.n).join('、')+'<br>'+levels[k][0].join(' / ')+'　'+(desc[k]||'仅统计人数，未模拟特殊机制。')+'</small></details>').join('')+'</div><form id="rules"><details style="padding:8px"><summary>本局合奏成员 · 展开选择</summary><div class="grid">'+[...new Set(board.filter(z=>z.s==i&&!z.clone&&z.c).map(z=>z.n))].map(n=>'<label><input type="checkbox" name="collab" value="'+n+'" '+((p.collab||'').split(' ').includes(n)?'checked':'')+'>'+n+'</label>').join('')+'</div></details><label><input type="checkbox" name="off" '+(p.off?'checked':'')+'> 关闭本方羁绊用于对照</label><p class="dim">坐标以开战格为准，例如 A5、D4。多个格子用逗号隔开。指定棋子用于辅助装强化、四之力和自填加成。未指定时优先装备多的单位。</p><div class="grid">'+Object.entries({spot:'聚光灯',main:'心之钢本命',contract:'唱片签约格',target:'指定棋子',sea:'海之歌乐器'}).map(([k,n])=>'<label>'+n+'<input style="width:100%" name="'+k+'" pattern="[a-gA-G1-8 ，,]*" value="'+p[k]+'"></label>').join('')+opt('badge','水乳交融',['',...Object.keys(levels).filter(k=>gearDB[k+'纹章'])])+opt('song','娑娜客串',['',...bands])+opt('side','真实伤害',['A','B'])+Object.entries(list).map(([k,n])=>'<label>'+n+'<input name="'+k+'" required type="number" step="any" min="'+(k=='stage'?2:['lv','reach','giftEvery','ghp'].includes(k)?1:0)+'" max="'+({stage:6,lv:11,reach:12,ric:100,lost:100,music:5,drum:18,dance:18}[k]||99999)+'" value="'+p[k]+'"></label>').join('')+'</div><div style="position:sticky;bottom:0;padding:10px;background:#142135"><button class="primary">应用并重算</button></div></form>')
+ modal(T[i]+' · 羁绊与条件','<small>同名只计一次，K/DA 取同名最高星。* 只计人数。非单人羁绊 '+s.multi+' 个，黄铜 '+s.bronze+' 个。基础规则取 LUM.GG，热更新优先。</small><div style="max-height:32vh;overflow:auto;margin:10px 0">'+Object.entries(s.ct).sort(([a],[b])=>Number(!!s.t[b])-Number(!!s.t[a])).map(([k,v])=>'<details><summary style="cursor:pointer;padding:5px;color:'+(s.t[k]?'#60e5c3':'#9baec5')+'">'+k+'　'+v+(k=='K/DA'?' 星':' 人')+' · '+(s.t[k]?'已开 '+s.t[k]:'未开')+'　'+(levels[k][0].find(n=>n>v)?'差 '+(levels[k][0].find(n=>n>v)-v):'最高档')+'</summary><small>'+frames[0].filter(a=>a.s==i&&has(a,k)).map(a=>a.n).join('、')+'<br>'+levels[k][0].join(' / ')+'　'+(desc[k]||'仅统计人数，未模拟特殊机制。')+'</small></details>').join('')+'</div><form id="rules"><details style="padding:8px"><summary>本局合奏成员 · 展开选择</summary><div class="grid">'+[...new Set(board.filter(z=>z.s==i&&!z.clone&&z.c).map(z=>z.n))].map(n=>'<label><input type="checkbox" name="collab" value="'+n+'" '+((p.collab||'').split(' ').includes(n)?'checked':'')+'>'+n+'</label>').join('')+'</div></details><label><input type="checkbox" name="off" '+(p.off?'checked':'')+'> 关闭本方羁绊用于对照</label><p class="dim">坐标以开战格为准，例如 A5、D4。多个格子用逗号隔开。指定棋子用于辅助装强化、四之力和自填加成。跨回合数据请填本场开战前的累计值。未指定时优先装备多的单位。</p><div class="grid">'+Object.entries({spot:'聚光灯',main:'心之钢本命',contract:'唱片签约格',target:'指定棋子',sea:'海之歌乐器'}).map(([k,n])=>'<label>'+n+'<input style="width:100%" name="'+k+'" pattern="[a-gA-G1-8 ，,]*" value="'+p[k]+'"></label>').join('')+opt('badge','水乳交融',['',...Object.keys(levels).filter(k=>gearDB[k+'纹章'])])+opt('song','娑娜客串',['',...bands])+opt('side','真实伤害',['A','B'])+Object.entries(list).map(([k,n])=>'<label>'+n+'<input name="'+k+'" required type="number" step="any" min="'+(k=='stage'?2:['lv','reach','giftEvery','ghp'].includes(k)?1:0)+'" max="'+({spent:649,stage:6,lv:11,reach:12,ric:100,lost:100,music:5,drum:18,dance:18}[k]||99999)+'" value="'+p[k]+'"></label>').join('')+'</div><div style="position:sticky;bottom:0;padding:10px;background:#142135"><button class="primary">应用并重算</button></div></form>')
+ if(team[i].includes('假人化')){
+  const el=document.createElement('button')
+  el.type='button';el.textContent='按现有棋子计算献祭并换成假人（可撤销）'
+  el.onclick=()=>{
+   const list=board.filter(x=>x.s===i&&x.c&&!x.clone)
+   if(!list.length)return
+   begin()
+   p.lostHp=list.reduce((n,x)=>n+x.hp,0)
+   board=board.filter(x=>x.s!==i||!x.c&&!x.clone)
+   const pool=DB.filter(x=>x.c===2&&!x.role.includes('坦克'))
+   const z=build(pool[Math.floor(Math.random()*pool.length)].n,list[0].p,2)
+   z.items=[];board.push(z);sel=z.id;box.close();refresh()
+   $('msg').textContent='已按场上基础生命结算。备战席生命可在条件中追加，赠送的两星二费为模拟抽取。'
+  }
+  $('rules').prepend(el)
+ }
  $('rules').onsubmit=e=>{e.preventDefault();begin();let f=new FormData(e.target);for(let [k,v] of f)p[k]=k in list?+v:v.toUpperCase();p.collab=f.getAll('collab').join(' ');p.off=+f.has('off');box.close();refresh()}
 }
 const shortNames={'羊刀':'鬼索的狂暴之刃','青龙刀':'朔极之矛','法爆':'珠光护手','板甲':'石像鬼石板甲','蓝buff':'蓝霸符','火炮':'疾射火炮','帽子':'灭世者的死亡之帽','水银':'水银','反甲':'棘刺背心','龙牙':'巨龙之爪','金身':'中娅悖论','无尽':'无尽之刃','轻语':'最后的轻语','血手':'斯特拉克的挑战护手'}
 function config(s){
- if(s<0&&(!get()||get().clone))return;stop();let unit=s<0,db=unit?gearDB:hexDB,old=unit?get().items:team[s],opts=Object.keys(db),cats=unit?[...new Set(Object.values(categories))]:['前排与站位','装备强化','羁绊强化','其他战斗']
- let type=n=>unit?categories[n]:/邻格|前排|后排|前2排|同一排|第一排|独立成对|舞池|前2排|右下角/.test(db[n])?'前排与站位':/装备|纹章|携带者|【石像|【大剑|之杖|铲铲|腰带|反曲|盔甲】/.test(db[n])?'装备强化':/羁绊|乐队|心之钢|离子火花|爵士乐|K\/DA|经纪人|真实伤害/.test(db[n])?'羁绊强化':'其他战斗'
- modal((unit?get().n+' · 装备':T[s]+' · 海克斯')+'　'+opts.length+' 选 3','<small>按分类或关键字筛选，然后在任一格选择。应用后返回开局。</small><div class="row" style="margin-top:10px"><select id="cat"><option value="">全部分类</option>'+cats.map(k=>'<option>'+k+'</option>').join('')+'</select><input style="flex:1" id="filter" placeholder="名称、外号、属性"></div>'+[0,1,2].map(i=>'<select id="opt'+i+'" class="full"></select><div class="stats" id="hint'+i+'"></div>').join('')+'<hr><button id="apply" class="primary">应用配置</button> <button id="empty">全部卸下</button> <small id="warn"></small>')
+ if(s<0&&(!get()||get().clone))return;stop();let unit=s<0,db=unit?gearDB:hexDB,old=unit?get().items:team[s],opts=Object.keys(db),cats=unit?[...new Set(Object.values(categories))]:['英雄强化','前排与站位','装备强化','羁绊强化','其他战斗']
+ let type=n=>unit?categories[n]:Object.values(heroInfo).some(x=>x[0]===n)?'英雄强化':/邻格|前排|后排|前2排|同一排|第一排|独立成对|舞池|前2排|右下角/.test(db[n])?'前排与站位':/装备|纹章|携带者|【石像|【大剑|之杖|铲铲|腰带|反曲|盔甲】/.test(db[n])?'装备强化':/羁绊|乐队|心之钢|离子火花|爵士乐|K\/DA|经纪人|真实伤害/.test(db[n])?'羁绊强化':'其他战斗'
+ modal((unit?get().n+' · 装备':T[s]+' · 海克斯')+'　'+opts.length+' 选 3','<small>按分类或关键字筛选。单轮模拟，前几回合的叠层、聚光灯坐标和消耗品加成在「羁绊与条件」中填写。装备类强化需要给棋子穿上对应装备。</small><div class="row" style="margin-top:10px"><select id="cat"><option value="">全部分类</option>'+cats.map(k=>'<option>'+k+'</option>').join('')+'</select><input style="flex:1" id="filter" placeholder="名称、外号、属性"></div>'+[0,1,2].map(i=>'<select id="opt'+i+'" class="full"></select><div class="stats" id="hint'+i+'"></div>').join('')+'<hr><button id="apply" class="primary">应用配置</button> <button id="empty">全部卸下</button> <small id="warn"></small>')
  let arr=[0,1,2].map(i=>$('opt'+i))
  function fill(){let q=$('filter').value.trim().toLowerCase(),cat=$('cat').value
  arr.forEach((o,i)=>{let v=o.options.length?o.value:old[i]||''
@@ -945,11 +1173,36 @@ const eng={"da_19_ahri": "阿狸", "ahri": "阿狸", "da_akalikda19": "阿卡丽
 
 
 let boardAlert=''
+const dummyKeys=['皮纳塔','假人祭品','高塔','假人化','盔甲架']
 function syncTwins(){
+ board=board.filter(a=>!a.autoDummy||team[a.s].includes(a.autoDummy))
+ for(let sideId of [0,1]){
+  const us=board.filter(a=>a.s===sideId)
+  const manual=us.filter(a=>a.n==='训练假人'&&!a.autoDummy)
+  for(const a of manual)delete a.dummyKind
+  for(const key of dummyKeys.filter(k=>team[sideId].includes(k))){
+   let z=us.find(x=>x.autoDummy===key)||manual.shift()
+   if(!z){
+    let p=cells.filter(i=>side(i)===sideId&&!board.some(a=>a.p===i)).sort((i,j)=>dist(i,sideId?31:24)-dist(j,sideId?31:24))[0]
+    if(p==null)continue
+    z={...build('训练假人',p),autoDummy:key,items:[]};board.push(z)
+   }
+   z.dummyKind=key
+   if(z.autoDummy&&!z.manual)z.hp=key==='假人化'?Math.max(1,Math.round(.6*(params[sideId].lostHp||0))):params[sideId].dummyBase||(key==='高塔'?[450,450,700,1250,1600][Math.min(4,params[sideId].stage-1)]:1000)
+  }
+ }
  for(let a of board.filter(z=>z.autoIdol))if(!rockCount(a.s))board=board.filter(z=>z!=a)
  function rockCount(s){return !params[s].off&&new Set(board.filter(a=>!a.clone&&a.s==s&&(baseTags(a).includes('摇滚恶魔')||a.items?.includes('摇滚恶魔纹章'))).map(z=>z.n)).size>=3}
  for(let s of [0,1])if(rockCount(s)&&!board.some(a=>a.n=='炼狱偶像'&&a.s==s)){let p=cells.filter(i=>side(i)==s&&!board.some(z=>z.p==i)).sort((i,j)=>dist(i,s?31:24)-dist(j,s?31:24))[0];if(p!=null)board.push({...build('炼狱偶像',p),autoIdol:true,items:[]})}
  boardAlert=''
+ for(const i of [0,1]){
+  const us=board.filter(a=>a.s===i)
+  if(team[i].includes('独自升级')&&params[i].soloRounds<5&&us.filter(x=>x.c&&!x.clone).length!==1)boardAlert=T[i]+'独自升级需要只上一个英雄，当前未触发'
+  if(team[i].includes('假人化')&&!params[i].lostHp&&us.some(x=>x.autoDummy==='假人化'&&!x.manual))boardAlert=T[i]+'假人化缺少献祭总生命，请在羁绊与条件中填写'
+  if(team[i].includes('举高点，提伯斯！我看不到舞台')&&!us.some(x=>x.n==='提伯斯'))boardAlert=T[i]+'未上提伯斯，安妮无法骑乘'
+  if(team[i].some(k=>k.startsWith('属性叠属性'))&&['hp','def','as','ad','ap','reg'].every(k=>!params[i][k]))boardAlert=T[i]+'属性叠属性需要在羁绊与条件中填写消耗品数值'
+  if(team[i].some(k=>dummyKeys.includes(k)&&!us.some(x=>x.dummyKind===k)))boardAlert=T[i]+'没有空位放置强化假人'
+ }
  board=board.filter(x=>!x.clone||board.some(b=>b.id==x.parent&&b.n=='洛'&&!b.clone))
  for(let a of board.filter(x=>x.n=='洛'&&!x.clone)){
  let twins=board.filter(x=>x.parent==a.id)
@@ -966,7 +1219,16 @@ function bladesUI(){let a=get();if(!a||a.n!='佛耶戈')return;stop()
  $('bladeform').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);begin();a.startBlades=+f.get('blades');a.progress=+f.get('parts');box.close();refresh()}
 }
 function morePanel(a){
- let html=rolePanel(a);if(a.mix)html+='<small>混音　血 '+pct(a.mix[0])+'　物 '+pct(a.mix[1])+'　法 '+pct(a.mix[2])+'　金 '+pct(a.mix[3])+'<br>全队期望掉金 '+a.goldView.toFixed(2)+'</small>'
+ let html=rolePanel(a)
+ if(a.soloLevel)html+='<p class="tag">独自升级 · 本轮经验 +'+(a.xpEarned||0)+'</p>'
+ if(a.rider)html+='<p class="tag">提伯斯骑乘中 · 免疫伤害</p>'
+ if(a.hero)html+='<p class="dim">'+a.hero+' · '+heroInfo[a.n][4]+'<br>射程 '+a.r+' · 蓝耗 '+a.cap+'（默认蓝耗估算，可在条件页调整）'+(a.thunder!=null?' · 额外真伤 '+a.thunder:'')+'</p>'
+ if(a.items.some(x=>x.includes('窃贼手套')))html+='<p class="tag">本轮装备 · '+a.items.slice(1).join(' / ')+'</p>'
+ if(a.portal)html+='<p class="tag">兹若特传送门 · 召唤虚灵</p>'
+ if(a.tempItem)html+='<p class="tag">临时装备 · '+a.tempItem+'</p>'
+ if(a.dummyKind)html+='<p class="tag">'+a.dummyKind+' · 基础生命可编辑</p>'
+ if(a.extraSpot)html+='<p class="tag">股东大会 · 额外经纪人格</p>'
+ if(a.mix)html+='<small>混音　血 '+pct(a.mix[0])+'　物 '+pct(a.mix[1])+'　法 '+pct(a.mix[2])+'　金 '+pct(a.mix[3])+'<br>全队期望掉金 '+a.goldView.toFixed(2)+'</small>'
  if(a.voPct)html+='<p class="tag">主唱 · '+(a.vocalDone?'首施后':'开局')+' +'+Math.round(100*(a.voPct+(a.vocalDone?a.vocal:0)))+'%　'+(a.vocalDone?'已加':'首施再加')+a.voAdd+' 血</p>'
  if(flag(a,'主宰'))html+='<p class="tag">主宰减伤 '+(100*jugDR(a)).toFixed(1)+'% · 已损血 '+(100*(1-a.hp/a.max)).toFixed(1)+'%</p>'
  if(a.n=='厄运小姐')html+='<p class="dim">8 比特个人贡献 '+Math.round(a.dmg*3)+'</p>'
@@ -975,6 +1237,8 @@ function morePanel(a){
  if(a.clone)html+='<p class="tag">洛 · 分身 '+a.clone+'　可拖动，装备随本体</p>'
  if(a.n=='洛'&&!a.clone)html+='<p class="dim">分身位置 '+frames[idx].filter(x=>x.parent==a.id).map(x=>x.hp?pos(x.p):'已阵亡').join(' / ')+'</p>'
  if(a.n=='佛耶戈')html+='<button id="blades" style="width:100%;margin-top:5px;color:#ffdc9c" onclick="bladesUI()">编辑剑数　'+a.blades+' 把 · '+a.swordKills+'/8</button>'
+ if(a.statue)return '<small>剧院雕像 · 碎裂后使邻格敌人沉醉 4 秒</small>'
+ if(a.n==='大型虚灵')return '<small>兹若特传送门 · 阶段面板估算，可在条件页调整。</small>'
  if(a.pet)return '<small>召唤物 · 近战，生命与攻击可在羁绊条件中调整。</small>'
  if(flag(a,'花式射手'))html+='<p class="dim">弹射 '+a.bounces+' 次 · 已造成 '+Math.round(a.bounceDamage)+' 伤害</p>'
  if(flag(a,'离子火花'))html+='<p class="dim">信封实际治疗 '+Math.round(a.ionHeal||0)+' · 不回蓝</p>'
