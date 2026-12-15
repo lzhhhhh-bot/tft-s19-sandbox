@@ -26,6 +26,9 @@
 #oddsBar{flex:1;height:7px;background:#29364a;border-radius:6px}
 .oddsLine{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:14px;font-variant-numeric:tabular-nums}
 @media(max-width:740px){#oddsStatus{order:5;width:100%}.oddsLine{font-size:13px}}
+.seaPanel{background:#142438;border:1px solid #375372;border-radius:8px;margin:6px 0;padding:7px 10px;font-size:13px;color:#ffdb95}
+.seaPanel small{display:block;font-size:12px;color:#bacbda}.seaPanel button{float:right;font-size:12px;padding:4px 8px;margin-left:5px}
+.seaPanel:after{content:'';display:block;clear:both}
 </style><main>
 <header><svg width="32" height="34" viewBox="0 0 32 34"><path d="M16 1L30 9V25L16 33L2 25V9Z" fill="#60e5c3"/><path d="M8 17l5 5 11-12M16 25l8-8" stroke="#102535" stroke-width="3" fill="none"/></svg><h1>云顶站位沙盘</h1><span class="tag">S19 · 19.1c</span><small>战斗近似推演</small><button class="push" id="demo">阿狸 vs 烬</button><button id="flip">我方换边</button><button id="save">保存站位</button><button id="load">读取</button><button id="replays" class="primary">录像对照</button><button id="lab">专项对位</button><button id="lookup">数值速查</button><button id="pics">导入头像</button><button id="help">版本与规则</button></header>
 <div class="row" style="padding:9px 13px;background:#121f32;border:1px solid #2a384d;border-radius:11px;margin:0 0 12px"><b>当前阶段</b><select id="phase" aria-label="阶段"></select>－<select id="roundNo" aria-label="回合"></select><button id="roleAS"></button><small>双方共用</small><button class="push" id="mix0"></button><button id="mix1"></button></div><div class="layout"><section><div class="row"><h2>棋子库</h2><small id="count" class="push"></small></div><input class="full" id="query" placeholder="搜棋子、羁绊或外号"><div class="tabs" id="tabs"></div><div id="list" class="list"></div><hr><small>选棋子后点空格上场。上半区是对手，下半区是我方。拖动可换位，右键下场。</small></section>
@@ -121,6 +124,31 @@ function augmentStart(U,random){
   }
  }
 }
+// Instruments are opening formation markers, not targetable combat units.
+function instrumentTiles(s,us,tier,custom){
+ if(!tier)return []
+ const cap=tier>=5?2:1
+ const empty=cells.filter(i=>side(i)===s&&!us.some(a=>a.p===i))
+ if(!s)empty.reverse()
+ const chosen=[]
+ for(const label of (custom||'').toUpperCase().split(/[ ,，]+/)){
+  const p=empty.find(i=>pos(i)===label)
+  if(p!=null&&!chosen.includes(p))chosen.push(p)
+  if(chosen.length===cap)return chosen
+ }
+ const options=empty.filter(i=>!chosen.includes(i))
+ const weights=us.map(a=>(has(a,'海之歌')?1000:0)+10+a.items.length*2+a.star)
+ let best=[],score=-1
+ function test(pair){
+  let total=0
+  for(let k=0;k<us.length;k++)if(pair.some(j=>dist(j,us[k].p)===1))total+=weights[k]
+  if(total>score){score=total;best=pair}
+ }
+ if(cap===2&&!chosen.length&&options.length>1){
+  for(let i=0;i<options.length;i++)for(let j=i+1;j<options.length;j++)test([options[i],options[j]])
+ }else for(const i of options)test([...chosen,i])
+ return best.length?best:chosen
+}
 function setup(U,random){
  for(let a of U){
  a.origin=a.p;a.baseHp=a.hp;a.cfg=params[a.s];a.H=n=>team[a.s].includes(n);a.items=[...(a.items||[])]
@@ -141,6 +169,7 @@ function setup(U,random){
  }
  let active=Object.keys(t),multi=active.filter(k=>levels[k][0].length>1),bronze=multi.filter(k=>levels[k][1].includes(t[k])).length
  let v={ct,t,rank,bronze,multi:multi.length,bands:active.filter(k=>bands.includes(k)).length,exec:0,drunk:0,spent:cfg.spent||0,fallen:0}
+ v.instruments=instrumentTiles(s,us,t.海之歌,cfg.sea)
  us.forEach(a=>a.sum=v);return v})
 }
 function grow(a,k){a.max+=k;a.hp+=k}
@@ -193,7 +222,10 @@ function initBonus(a,U){
  if(hasN('瑟提'))flat+=75*c;if(hasN('凯隐'))a.ph0+=.07*c;if(hasN('永恩'))a.vamp+=.05*c;if(hasN('伊泽瑞尔'))crit+=.10*c;if(hasN('奎桑提'))def+=8*c;if(hasN('拉露恩'))a.ap0+=.07*c;if(hasN('厄斐琉斯'))sp+=.06*c;if(hasN('娑娜'))a.boost+=.05*c;if(us.some(z=>z.gear.心之钢纹章))a.reduce+=.03*c}
  if(on('K/DA')){if(t['K/DA']>=21){flat+=Math.max(0,Math.round(units[a.n].hp*1.8**3)-a.baseHp);a.ad=Math.max(a.ad,units[a.n].ad[2]*1.5);a.promoted=1}a.kda=t['K/DA']>=10?1.25:1;if(a.cap>4)a.cap=Math.ceil(a.cap*(1-.08*a.kda));}
  if(t.经纪人&&(a.extraSpot||where(p.spot,a))){a.spot=1;if((H('股东大会')||H('股东大会+'))&&on('经纪人')){hp+=.1;a.spot=1.5}pow+=.06*a.spot;if(t.经纪人>=3&&a.cap>4)a.mp+=8*a.spot}
- if(t.海之歌&&cells.some(i=>where(p.sea,{origin:i})&&dist(i,a.p)==1))a.sea=true
+ if(t.海之歌&&S.instruments.some(i=>dist(i,a.p)===1)){
+  a.sea=true
+  if(has(a,'海之歌')){a.seaAS=t.海之歌>=5?.45:.25;sp+=a.seaAS}
+ }
  if(t.大触打击乐){a.mix=mixBuff(p.mix,t.大触打击乐,on('大触打击乐'));hp+=a.mix[0];a.ph0+=a.mix[1];a.ap0+=a.mix[2];a.goldChance=a.mix[3]}
  if(/战士/.test(a.role)){a.fighterAS=p.asCurve[p.stage-1]/100;sp+=a.fighterAS}
  if(H('乐队之战')&&S.bands>=2)pow+=.18
@@ -868,6 +900,13 @@ function onCast(a,b,E){
  if(a.H('声浪高涨，心跳合拍')&&has(a,'离子火花')){a.sum.spent+=a.castCost??a.cap;while(a.sum.spent>=650){a.sum.spent-=650;friends(a).filter(z=>has(z,'离子火花')).forEach(z=>{ward(a,z,.1*z.max,60);log(z,'声浪高涨 · 护盾 6 秒')})}}
 }
 function flush(){let n=0;while(queue.length&&n++<500)hit(...queue.shift());queue.length=0}
+function seaPulse(x,heal,mp,label){
+ const hp=x.hp,before=x.mp
+ absorb(x,heal*x.max)
+ if(mp)mana(x,mp,label)
+ x.seaHeal=(x.seaHeal||0)+x.hp-hp;x.seaMana=(x.seaMana||0)+x.mp-before
+ if(!random)log(x,label+' · 生命 +'+Math.round(x.hp-hp)+(mp?' · 法力 +'+ +(x.mp-before).toFixed(1):''))
+}
 function timed(){
  for(let s of [0,1]){
  let us=U.filter(x=>x.s==s&&alive(x)),E=U.filter(x=>x.s!=s&&alive(x)),a=us.find(x=>!x.pet)||us[0];if(!a)continue
@@ -901,7 +940,10 @@ function timed(){
  if(x.spot&&H('生涯规划')&&(now===1||now%50===0)){S.goldEV=(S.goldEV||0)+.4;log(x,'生涯规划 · 期望掉金 0.4')}
  if(x.spot&&now%50==0&&S.t.经纪人>=3)mana(x,8*x.spot)
  if(flag(x,'离子火花')&&now%40==0){let pre=x.hp;absorb(x,.02*x.max);x.ionHeal=(x.ionHeal||0)+x.hp-pre;x.bonusAS+=.07;let gift=S.t.离子火花>=5&&((now/40-1)%x.cfg.giftEvery==0);if(gift){if(x.role.includes('物理'))x.ph0+=.25;else x.ap0+=.25}log(x,'信封 实回 '+Math.round(x.hp-pre)+' / '+Math.round(.02*x.max)+' · 攻速 +7%'+(gift?' · 专属礼物':''))}
- if(x.sea&&now%30==0){absorb(x,.02*x.max);if(has(x,'海之歌')){mana(x,5);x.bonusAS+=.05}}
+ if(!x.pet&&S.t.海之歌){
+  if(x.sea&&now%30===0)seaPulse(x,.02,x.seaAS?(S.t.海之歌>=5?9:5):0,'乐器')
+  if(S.t.海之歌===7&&has(x,'海之歌')&&now%100===0)seaPulse(x,.2,30,'海风')
+ }
  if(x.n=='锤石'&&S.t.古典乐&&now%60==0){let z=E.filter(z=>!(z.drunk>now)).sort((u,v)=>near(v,x)-near(u,x))[0];if(z)z.drunk=now+120}
  if((g.黎明圣盾||g.黄昏圣盾)&&(now%25==0||g.黎明圣盾&&g.黄昏圣盾&&now%25==13)){
  let f=E.filter(z=>near(x,z)<=1);for(let z of f){if(g.黎明圣盾){x.ar+=Math.min(z.ar,3);z.ar=Math.max(0,z.ar-3)}if(g.黄昏圣盾){x.mr+=Math.min(z.mr,3);z.mr=Math.max(0,z.mr-3);pulse(x,z,.18*x.res)}}if(g.黎明圣盾)absorb(x,.20*x.armor)}
@@ -1054,21 +1096,113 @@ const C=$('cv'),ctx=C.getContext('2d')
 function saveState(){return JSON.stringify({board,team,params})}
 function stop(){running=false;cancelAnimationFrame(timer);$('play').textContent='▶ 推演'}
 function begin(){hist.push(saveState());if(hist.length>60)hist.shift();stop();idx=0}
-function refresh(){stop();syncTwins();idx=0;tool='';simulate();library();render();updateOdds()}
+function refresh(){
+ stop();syncTwins();idx=0;tool='';instrumentDrag=drag=null;hover=-1
+ simulate()
+ for(const s of [0,1])if(params[s].sea&&tileList(s).length)params[s].sea=tileText(tileList(s))
+ library();render();updateOdds()
+}
 function restore(s){let d=JSON.parse(s);board=d.board;team=d.team;params=defaults().map((v,i)=>({...v,...d.params?.[i]}));params[0].stage=params[1].stage;sel=board[0]?.id;uid=Math.max(uid,...board.map(a=>a.id));refresh()}
 function demo(){begin();team=[[],[]];params=defaults();board=[];for(let [s,L] of [[1,{'阿狸':49,'梅尔':54,'盖伦':30,'蕾欧娜':29,'史密奇':35,'佛耶戈':40,'斯维因':33,'奎桑提':32,'加里奥':28}],[0,{'烬':6,'锤石':26,'卢锡安':1,'梅尔':4,'弗拉基米尔':18,'史密奇':13,'奎桑提':23,'加里奥':22,'内瑟斯':25}]]){
  for(let [n,i] of Object.entries(L)){let a=build(n,i,units[n].c>=5?1:2);a.items=({'阿狸':['蓝霸符','珠光护手','灭世者的死亡之帽'],'烬':['无尽之刃','最后的轻语','死亡之刃'],'锤石':['冕卫','石像鬼石板甲','振奋盔甲'],'蕾欧娜':['狂徒铠甲','石像鬼石板甲','振奋盔甲']})[n]||[];board.push(a)}}
  sel=board[0].id;refresh()}
+let instrumentDrag=null
+const tileList=s=>summaries[s]?.instruments||[]
+const tileText=tiles=>tiles.map(pos).join(' ')
+function seaPanel(){
+ for(const s of [0,1]){
+  const el=$('seaPanel'+s),tier=summaries[s].t.海之歌
+  el.hidden=!tier
+  if(!tier)continue
+  const tiles=tileList(s),active=frames[0].filter(a=>a.s===s&&a.sea),members=active.filter(a=>has(a,'海之歌'))
+  const msg=tier+' 海之歌 · '+(tileText(tiles)||'缺空格')+'　覆盖 '+active.length+' 人（海之歌 '+members.length+'）'
+  el.querySelector('b').textContent=msg
+  const expected=tier>=5?2:1
+  el.querySelector('small').textContent=(tiles.length<expected?'请腾出 '+(expected-tiles.length)+' 个空格。':'')+(idx||running?'按开战邻格结算':'拖动音符换位 · '+(params[s].sea?'手动':'自动'))+'　每 3 秒回复 2% 生命 · 海之歌 +'+(tier>=5?'45% 攻速 / 9 蓝':'25% 攻速 / 5 蓝')+(tier===7?' · 每 10 秒海风':'')
+ }
+}
+function openSea(s){
+ stop()
+ const t=summaries[s].t.海之歌,tiles=tileList(s),us=frames[0].filter(a=>a.s===s)
+ const covered=tiles.map(i=>'<p><b style="color:#ffc772">♪ '+pos(i)+'</b>　'+(us.filter(z=>dist(z.p,i)===1).map(z=>pos(z.p)+' '+z.n).join('、')||'没有相邻友军')+'</p>').join('')
+ modal(T[s]+' · '+t+' 海之歌',covered+'<hr><p>相邻友军每 3 秒回复 2% 最大生命。相邻海之歌弈子开战获得 '+(t>=5?45:25)+'% 攻速，每 3 秒回复 '+(t>=5?9:5)+' 法力。</p>'+(t===7?'<p>海风每 10 秒治疗所有海之歌弈子 20% 最大生命，回复 30 法力，无需贴乐器。</p>':'')+'<small>按开战站位判定。重叠覆盖按一次计算。乐器不计人口，战斗中不挡路。实得治疗与回蓝受重伤、锁蓝和上限影响。</small><p>回到布阵后可拖动音符，与同侧棋子互换。自动摆放优先覆盖更多海之歌弈子。</p><button class="primary" id="seaAuto">恢复自动摆放</button>')
+ $('seaAuto').onclick=()=>{begin();params[s].sea='';box.close();refresh()}
+}
+for(const s of [0,1]){
+ const el=document.createElement('div')
+ el.className='seaPanel';el.hidden=true;el.id='seaPanel'+s
+ el.innerHTML='<button>乐器设置</button><b></b><small></small>'
+ el.querySelector('button').onclick=()=>openSea(s)
+ C[s?'after':'before'](el)
+}
+function seaPaint(g,txt,u){
+ if(idx||running)return
+ for(let s=0;s<2;s++){
+  const tiles=tileList(s)
+  if(!tiles.length)continue
+  const active=instrumentDrag!=null&&side(instrumentDrag)===s
+  const valid=active&&hover>=0&&side(hover)===s&&!tiles.includes(hover)
+  const preview=valid?tiles.map(p=>p===instrumentDrag?hover:p):tiles
+  g.save()
+  for(const a of u.filter(z=>z.s===s)){
+   const slot=valid&&a.p===hover?instrumentDrag:a.p
+   if(!preview.some(p=>dist(p,slot)===1))continue
+   const [x,y]=xy(slot)
+   g.strokeStyle=has(a,'海之歌')?'#ffd68a':'#86d2fe'
+   g.lineWidth=2;g.beginPath();g.arc(x,y,37,-.78,Math.PI+0.78);g.stroke()
+  }
+  if(active){
+   const p=valid?hover:instrumentDrag
+   for(const j of adj[p].filter(i=>side(i)===s)){
+    const [x,y]=xy(j);g.beginPath();g.arc(x,y,39,0,Math.PI*2);g.fillStyle='#ffda772a';g.fill()
+   }
+  }
+  for(const p of tiles){
+   const [x,y]=xy(p)
+   g.fillStyle='#11273c';g.strokeStyle='#ffca74';g.lineWidth=2
+   g.beginPath();g.arc(x,y,30,0,2*Math.PI);g.fill();g.stroke()
+   g.fillStyle='#ffca74'
+   for(const dx of [-9,8]){g.beginPath();g.ellipse(x+dx-3,y+(dx===8?-5:-1),5.5,4,-.4,0,2*Math.PI);g.fill()}
+   g.beginPath();g.moveTo(x-8,y-2);g.lineTo(x-8,y-16);g.lineTo(x+9,y-20);g.lineTo(x+9,y-6);g.lineWidth=3;g.stroke()
+   txt('乐器',x,y+15,'#ffe4ac',13)
+  }
+  if(valid){
+   const [x,y]=xy(hover)
+   g.strokeStyle='#fff2be';g.lineWidth=3;g.beginPath();g.arc(x,y,40,0,2*Math.PI);g.stroke()
+  }
+  g.restore()
+ }
+}
+function swapInstrument(from,to){
+ if(to<0||from===to||side(to)!==side(from))return false
+ const s=side(from),tiles=tileList(s)
+ if(!tiles.includes(from)||tiles.includes(to))return false
+ begin()
+ const unit=board.find(a=>a.p===to)
+ if(unit){unit.p=from;sel=unit.id}
+ params[s].sea=tileText(tiles.map(p=>p===from?to:p))
+ refresh();return true
+}
 function at(e){let b=C.getBoundingClientRect(),x=(e.clientX-b.left)*750/b.width,y=(e.clientY-b.top)*720/b.height;return cells.find(i=>{let [u,v]=xy(i);return Math.hypot(x-u,y-v)<47})??-1}
 function pick(i){let a=board.find(a=>a.p==i);if(i<0)return
  if(tool){let n=tool,base=units[n].hp;if(!base){let num=Number(prompt(n=='训练假人'?'请填假人基础生命。假人化先输入献祭生命总和的60%，再填已过阶段数':n+' 的基础生命缺失，请填入一星生命值'));if(!(num>0&&num<=99999))return;base=num}
  begin();board=board.filter(z=>z.p!=i);let z=build(n,i);z.hp=base;z.manual=!units[n].hp;z.items=[];board.push(z);sel=z.id;refresh();return}
  if(a)sel=a.id;render()}
 C.onpointerdown=e=>{if(e.button!=0)return;let i=at(e);if(idx||running){sel=frames[idx].find(a=>a.p==i&&a.hp>0)?.id??sel;render();return}
+ if(!tool&&i>=0&&tileList(side(i)).includes(i)){instrumentDrag=i;hover=i;C.setPointerCapture(e.pointerId);draw();return}
  if(!tool&&board.some(a=>a.p==i)){drag=i;C.setPointerCapture(e.pointerId)}else pick(i)}
-C.onpointermove=e=>{if(drag!=null){hover=at(e);draw()}}
-C.onpointercancel=()=>{drag=null;hover=-1;draw()}
-C.onpointerup=e=>{if(drag==null)return;let i=at(e),a=board.find(z=>z.p==drag),b=board.find(z=>z.p==i);drag=null;hover=-1;sel=a.id;if(i<0||i==a.p||side(i)!=a.s){render();return}begin();if(b)b.p=a.p;a.p=i;refresh()}
+C.onpointermove=e=>{if(drag!=null||instrumentDrag!=null){hover=at(e);draw()}}
+C.onpointercancel=()=>{instrumentDrag=null;drag=null;hover=-1;draw()}
+C.onpointerup=e=>{
+ if(idx||running){instrumentDrag=drag=null;hover=-1;return}
+ if(instrumentDrag!=null){
+  const from=instrumentDrag,to=at(e);instrumentDrag=null;hover=-1
+  if(!swapInstrument(from,to)){draw();if(from===to)openSea(side(from))}
+  return
+ }
+ if(drag==null)return;
+ if(at(e)>=0&&tileList(side(at(e))).includes(at(e))){const from=drag;drag=null;hover=-1;if(!swapInstrument(at(e),from))draw();return}
+ let i=at(e),a=board.find(z=>z.p==drag),b=board.find(z=>z.p==i);drag=null;hover=-1;sel=a.id;if(i<0||i==a.p||side(i)!=a.s){render();return}begin();if(b)b.p=a.p;a.p=i;refresh()}
 C.oncontextmenu=e=>{e.preventDefault();if(idx||running)return;let a=board.find(z=>z.p==at(e));if(a&&!a.clone){sel=a.id;$('remove').click()}}
 function draw(){
  const u=frames[idx]||[],g=ctx;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,750,720)
@@ -1076,6 +1210,7 @@ function draw(){
  function txt(t,x,y,c,z=15){g.fillStyle=c;g.font='bold '+z+'px Microsoft YaHei,sans-serif';g.textAlign='center';g.fillText(t,x,y)}
  let a=u.find(z=>z.id==sel)
  for(let i of cells){let [x,y]=xy(i);g.beginPath();for(let j=0;j<6;j++){let t=j*Math.PI/3;g.lineTo(x+50*Math.sin(t),y+50*Math.cos(t))}g.closePath();g.fillStyle=i==hover?'#365570':side(i)?'#183038':'#2c2634';g.fill();g.strokeStyle=side(i)?'#295054':'#483445';g.lineWidth=1.5;g.stroke();if(!u.some(z=>z.hp&&z.p==i))txt(pos(i),x,y+5,'#617388',12)}
+ seaPaint(g,txt,u)
  g.setLineDash([5,8]);g.strokeStyle='#758098';g.beginPath();g.moveTo(22,360);g.lineTo(730,360);g.stroke();g.setLineDash([])
  if(a&&$('trace').checked){
  if(a.crossEnd>idx){const [q,r]=hex(a.crossAt);for(let i of cells){const [x,y]=hex(i);if(dist(a.crossAt,i)===2&&(x===q||x+y===q+r))line(a.crossAt,i,'#ff9675',4)}}
@@ -1087,7 +1222,7 @@ function draw(){
  txt((z.items||[]).map(i=>({'鬼索的狂暴之刃':'羊','朔极之矛':'青','珠光护手':'爆','灭世者的死亡之帽':'帽','石像鬼石板甲':'板','最后的轻语':'轻'})[i]||(categories[i]=='光明装备'?'光'+i[3]:i[0])).join(' '),x,y+(portraits[z.n]?27:23),'#dbe6f7',portraits[z.n]?10:12)
  g.fillStyle='#071420';g.fillRect(x-34,y-39,68,10);g.fillStyle=c;g.fillRect(x-33,y-38,66*z.hp/z.max,5);g.fillStyle='#69acff';g.fillRect(x-33,y-32,66*z.mp/(z.cap||1),3);g.fillStyle='white';g.fillRect(x-33,y-41,66*Math.min(1,(z.shield+z.itemShield+z.extra+z.barrier)/z.max),3)
  }}
-function render(){showTraits();stageUI();
+function render(){showTraits();stageUI();seaPanel();
  let U=frames[idx]||[],a=U.find(z=>z.id==sel),base=get(),score=[],editing=!idx&&!running
  for(let s of [0,1]){let us=U.filter(z=>z.s==s),live=us.filter(z=>z.hp>0);score[s]=live.length;$(s?'own':'opp').textContent=live.length+'/'+us.length+' 人';$(s?'mb':'ob').style.width=100*us.reduce((k,z)=>k+z.hp,0)/(us.reduce((k,z)=>k+z.max,0)||1)+'%';$(s?'ms':'os').textContent=Math.ceil(us.reduce((k,z)=>k+z.hp,0))+' HP';$('team'+s).textContent=team[s].join(' · ')||'＋ 海克斯'}
  $('clock').textContent=(idx/10).toFixed(1)+'s';$('slider').max=frames.length-1;$('slider').value=idx;$('end').textContent=(frames.length-1)/10+'s'
@@ -1112,7 +1247,7 @@ $('searchstats').oninput=lookup;lookup()}
 $('help').onclick=()=>{stop();modal('S19 · 19.1c　数据与边界',`<p>2026-12-15 离线快照。94 条记录，另有手动训练假人和炼狱偶像，洛克、希瓦娜、提伯斯、娑娜基础生命缺失时按数据站快照暂用 1000，可修改。生命按每星 ×1.8 估算。</p><p><a href="https://game.gtimg.cn/images/lol/act/img/tft/js/chess.js" target="_blank">腾讯棋子资料</a> · <a href="https://lum.gg/zh-cn/tft/champions/set19/jhin" target="_blank">LUM.GG 面板与装备</a> · <a href="https://game.gtimg.cn/images/lol/act/img/tft/js/hex.js" target="_blank">腾讯强化符文</a> · <a href="https://teamfighttactics.leagueoflegends.com/en-au/news/game-updates/teamfight-tactics-patch-19-1/" target="_blank">Riot 热更新</a> · <a href="https://tftable.cc/" target="_blank">TFTable 阵容参考</a> · <a href="https://tft.ninja/traits/trickshot" target="_blank">TFT Ninja 花射</a> · <a href="https://www.tftraits.com/cast-timelines/" target="_blank">施法与锁蓝</a> · <a href="https://www.tftclimb.com/en/cheatsheet/tft-roles-mana" target="_blank">职业</a> · <a href="https://tft.ninja/traits/ionic-spark" target="_blank">离子火花</a> · <a href="https://tft.ninja/sets/19/units/yorick" target="_blank">五杀</a></p><p>优先采用 LUM 面板，按公告修正李青 1300 血、铁男 1250 血、厄斐琉斯 50/180、娑娜 240 蓝、阿狸狐火 27/40 等。烬将额外攻速按 80% 转为物理加成。女枪和洛克攻速两站不同，取 0.85。站位、星级和装备是训练示例。</p><p>战士阶段攻速来自旧公告，S19 暂按同一曲线估算，可点主界面攻速按钮调整。大触混音为独立分配，默认 0 分贝。每 0.1 秒结算，六邻格绕路，每格约 0.3 秒。选敌先看距离，同距优先坦克、最后刺客。一格近战保留仍在射程内的目标。原目标离开射程时，优先转火可选的邻格敌人，周围无人再追击。坦克每次攻击 5 蓝并按承伤估算回蓝；术师每次 7 蓝、秒回 2；战士、射手和刺客每次 10 蓝；专家另算。攻击起手、远程弹道与临时改道为近似处理。暴击按期望值，护甲和魔抗显示自身面板，破甲和减抗在伤害结算中扣除。</p><p>以下 ${special.length} 个单位简化了部分技能，其余仅普攻，娑娜仅占位。未完整模拟弹道、特殊位移、召唤、叠层、部分羁绊和解锁。<br><small>${special.join('、')}</small></p><p>121 个强化（含 4 个录像资源选项）、139 个装备条目。赠送的物品需手动给棋子，辅助装强化可用指定格模拟光环。专属技能和独自升级请在条件页补值。星级、物品、特殊召唤须按实际阵容自行摆放。标 * 的羁绊仅计数。效果按简化规则结算，护盾叠加、重复装备、技能加成和触发顺序存在误差。建议比较同阵容换边、首施和承伤，不用来判定实战胜率。</p>`)}
 $('star').onclick=()=>{let a=get(),b=build(a.n,a.p,a.star%3+1);begin();if(!b.hp){b.hp=Math.round(a.hp*1.8**(b.star-a.star));b.manual=true}Object.assign(a,b,{id:a.id,manual:!units[a.n].hp});refresh()}
 $('remove').onclick=()=>{begin();board=board.filter(a=>a.id!=sel);sel=board[0]?.id;refresh()}
-$('flip').onclick=()=>{begin();board.forEach(a=>{if(a.s)a.p=row(a.p)*7+6-a.p%7});refresh()}
+$('flip').onclick=()=>{begin();if(params[1].sea)params[1].sea=tileText(tileList(1).map(p=>row(p)*7+6-p%7));board.forEach(a=>{if(a.s)a.p=row(a.p)*7+6-a.p%7});refresh()}
 $('save').onclick=()=>{try{localStorage.setItem('tft191c',saveState());$('msg').textContent='已保存在本浏览器，包含双方装备和强化。'}catch{$('msg').textContent='浏览器未允许本地保存'}}
 $('load').onclick=()=>{try{let s=localStorage.getItem('tft191c');if(s){begin();restore(s)}else $('msg').textContent='没有已保存的布阵'}catch{$('msg').textContent='读取失败'}}
 $('clear').onclick=()=>{begin();team=[[],[]];params=defaults();board=[];sel=0;refresh()}
@@ -1127,7 +1262,7 @@ $('play').onclick=()=>{if(running){stop();render();return}
  function step(t){if(!running)return;v+=Math.min(500,t-last)*+$('speed').value/100;last=t;let j=Math.min(frames.length-1,Math.floor(v));if(j!=idx){idx=j;render()}if(j==frames.length-1){stop();render()}else timer=requestAnimationFrame(step)}timer=requestAnimationFrame(step)}
 document.onkeydown=e=>{if(box.open||/INPUT|SELECT/.test(e.target.tagName))return;if(e.code=='Space'){e.preventDefault();$('play').click()}if(e.key=='ArrowRight')seek(idx+1);if(e.key=='ArrowLeft')seek(idx-1);if(e.key=='Escape'){tool='';library();render()}}
 const desc={电子舞曲:'贾克斯增发两道光束，蔚额外一击并回复伤害的 15%。',马里亚奇:'奈德丽高血量猛扑，低血量切回治疗与掷矛。',幻翎BOYS:'两个可拖动分身。半血、30% 伤害，只复制成装、光明及纹章，不重复计羁绊。',独立音乐人:'音符分 2.5 秒结算，三星数量取场上与手填进度较高值。',明日新星:'有一名三星，额外音符。',超级巨星:'累计四名三星，对全场释放高音。',说唱女王:'回合经济 · 按参与击杀记录 A/B 面奖励进度，不改变战斗伤害。','8比特音乐':'回合经济 · 累计本场伤害，厄运小姐按三倍计分，不模拟奖励商店。',气氛大王:'回合经济 · 统计高能流行弈子造成和承受伤害的热度进度，不产生战利品。',乡村音乐:'最强牛头额外生命超过 450 时减伤 15%。',唱片大亨:'指定签约格增伤 5%，每次击杀给蒙多加 25 生命。',灵罗吉他:'前 12 秒尽量绕开格温，邻格友军减伤 10%。近似处理雾区。',音乐总监:'可自选娑娜客串羁绊，额外物理和攻速转法强。每 3 秒给盾、回蓝并伤敌。客串细节部分简化。',摇滚恶魔:'自动放置炼狱偶像，可拖动。4 人起摇滚成员造成伤害时治疗偶像，5 人额外直线冲击波，7 人每 3 秒发射飞弹。偶像面板与技能近似。',
-法师:'全队法强 +12/18/30%，法师改为 +25/50/75%。',护卫:'存活时全队双抗 +15，护卫额外 +22/55/105。',编舞师:'前两排 +150/225/375/550 盾，后两排增伤 6/9/13/18%，编舞师翻倍。',合奏:'在条件页选择参与者。累计造成或受到 8 次伤害后，双攻 +12%/22%。不计备战席奖励。',安可:'简化为技能增伤 25/50%。',主唱:'全队生命 +100，主唱 +15/22/35%，本人首次施法后改为 +25/40/60%。按固定生命池替换百分比，非再次乘算。',音乐制作人:'基础 +12% 物理加成，装备最多的 1/2 人改为 20/40%。',主宰:'只给主宰，按已损生命比例在 18–25%、28–35%、35–48% 之间线性估算。护盾不计入已损生命。',经纪人:'聚光灯格开局和每 5 秒 +6% 双攻，3 人再回 8 蓝。请设置坐标。',舞者:'攻速 +20/35/55%，吸血 +8/10/12%，随已损血量增长。',天才:'全队每秒回蓝 1，天才改为 2/3/5/6，5 人加技能治疗。',非主流:'技能暴击，暴击 +15/20/25/35%，暴伤 +12/16/20/22%，5 人减伤 10%。',迅击鼓手:'全队攻速 +10%，鼓手每 2 秒 +5/8/15/22%，最多 5 层。',花式射手:'普攻和技能。2 人 22%，3 人 30%，4 人再跳一次 9%。第二跳从前一落点找人。跳距、选人、附效按近似规则，条件页可改距离及倍率。',高能流行:'生命 +100/150/200/350，攻速 +10/15/20/33%。',心之钢:'按登场成员给全队提供生命、双抗、攻击等。可指定本命；技能升级未完整计入。',国风:'国风每级双攻 +2%、双抗 +2，3 人再加每级 2% 生命。未计绘卷。',大触打击乐:'10/16/18 分贝。点上方混音按钮，分别调节生命、物理、法术和击杀掉金。其他队友减半，4 人提升 50%。',离子火花:'生命 +100/225/400，每 4 秒信封回复 2% 生命、攻速 +7%，不回蓝。5 人专属礼物 +25% 单项输出。收礼目标和频率简化，未还原 10 人冲台。',爵士乐:'每个激活的非单人羁绊提供 1/1.5/2% 生命和 1/1.5/1.75% 增伤。', 'K/DA':'累计星级。3 星耗蓝 −8%，5 星盾 12%，7 星衰减攻速 +45%，10 星放大 1.25 倍，13 星群晕，15 星灼伤。21 星仅把生命、攻击按四星估算，技能沿用现有星级。',海之歌:'填乐器格，邻格每 3 秒回 2% 生命。同羁绊额外暂按 5 蓝和 5% 攻速。',五杀乐队:'双攻 +15/35/40%，前 2/3/4 人低于 10% 血处决并召唤恶鬼，7 人首个为铁娘子。直接致死计数。召唤物属性估算，可编辑。',真实伤害:'成员额外真伤 18/30%，按结算伤害估算。',古典乐:'增伤 8/20/35%，沉醉敌人减伤害 10%，累计每 6 秒增伤 1%。4 人花束暂按 10% 治疗。','R&B':'技能减伤 6%，2 人近似转伤和治疗。',合成器浪潮:'盖伦低于 35% 血量时获得累计治疗与护盾的 40%，持续 4 秒。',探戈:'崔斯特和邻近舞伴 +15% 攻速，灼烧重伤。',EMO:'无邻格友军时加 25/40/55 双抗。',作曲家:'每件乐器全队 +3% 法强，玛尔扎哈翻倍。',迪斯科:'每秒回复 0.8% 最大生命。第 6 次施法后全队加 125% 攻速。',节奏大师:'半血后 1.5 秒回复满血并降低蓝耗。',乐风仙子:'近似为同列击飞。',哥特:'首次命中偷取 8% 物理加成。',一只怪乐团:'免晕，首次施法后偷取敌方四项属性，召唤的攻击按分批伤害估算。'}
+法师:'全队法强 +12/18/30%，法师改为 +25/50/75%。',护卫:'存活时全队双抗 +15，护卫额外 +22/55/105。',编舞师:'前两排 +150/225/375/550 盾，后两排增伤 6/9/13/18%，编舞师翻倍。',合奏:'在条件页选择参与者。累计造成或受到 8 次伤害后，双攻 +12%/22%。不计备战席奖励。',安可:'简化为技能增伤 25/50%。',主唱:'全队生命 +100，主唱 +15/22/35%，本人首次施法后改为 +25/40/60%。按固定生命池替换百分比，非再次乘算。',音乐制作人:'基础 +12% 物理加成，装备最多的 1/2 人改为 20/40%。',主宰:'只给主宰，按已损生命比例在 18–25%、28–35%、35–48% 之间线性估算。护盾不计入已损生命。',经纪人:'聚光灯格开局和每 5 秒 +6% 双攻，3 人再回 8 蓝。请设置坐标。',舞者:'攻速 +20/35/55%，吸血 +8/10/12%，随已损血量增长。',天才:'全队每秒回蓝 1，天才改为 2/3/5/6，5 人加技能治疗。',非主流:'技能暴击，暴击 +15/20/25/35%，暴伤 +12/16/20/22%，5 人减伤 10%。',迅击鼓手:'全队攻速 +10%，鼓手每 2 秒 +5/8/15/22%，最多 5 层。',花式射手:'普攻和技能。2 人 22%，3 人 30%，4 人再跳一次 9%。第二跳从前一落点找人。跳距、选人、附效按近似规则，条件页可改距离及倍率。',高能流行:'生命 +100/150/200/350，攻速 +10/15/20/33%。',心之钢:'按登场成员给全队提供生命、双抗、攻击等。可指定本命；技能升级未完整计入。',国风:'国风每级双攻 +2%、双抗 +2，3 人再加每级 2% 生命。未计绘卷。',大触打击乐:'10/16/18 分贝。点上方混音按钮，分别调节生命、物理、法术和击杀掉金。其他队友减半，4 人提升 50%。',离子火花:'生命 +100/225/400，每 4 秒信封回复 2% 生命、攻速 +7%，不回蓝。5 人专属礼物 +25% 单项输出。收礼目标和频率简化，未还原 10 人冲台。',爵士乐:'每个激活的非单人羁绊提供 1/1.5/2% 生命和 1/1.5/1.75% 增伤。', 'K/DA':'累计星级。3 星耗蓝 −8%，5 星盾 12%，7 星衰减攻速 +45%，10 星放大 1.25 倍，13 星群晕，15 星灼伤。21 星仅把生命、攻击按四星估算，技能沿用现有星级。',海之歌:'开战按邻格强化，每 3 秒回复 2% 最大生命。3 人 1 件乐器，海之歌 +25% 攻速、每 3 秒回 5 蓝；5 人 2 件，+45%、回 9 蓝。7 人另有海风，每 10 秒为全部海之歌弈子回 20% 生命和 30 蓝。重叠按一次计算。',五杀乐队:'双攻 +15/35/40%，前 2/3/4 人低于 10% 血处决并召唤恶鬼，7 人首个为铁娘子。直接致死计数。召唤物属性估算，可编辑。',真实伤害:'成员额外真伤 18/30%，按结算伤害估算。',古典乐:'增伤 8/20/35%，沉醉敌人减伤害 10%，累计每 6 秒增伤 1%。4 人花束暂按 10% 治疗。','R&B':'技能减伤 6%，2 人近似转伤和治疗。',合成器浪潮:'盖伦低于 35% 血量时获得累计治疗与护盾的 40%，持续 4 秒。',探戈:'崔斯特和邻近舞伴 +15% 攻速，灼烧重伤。',EMO:'无邻格友军时加 25/40/55 双抗。',作曲家:'每件乐器全队 +3% 法强，玛尔扎哈翻倍。',迪斯科:'每秒回复 0.8% 最大生命。第 6 次施法后全队加 125% 攻速。',节奏大师:'半血后 1.5 秒回复满血并降低蓝耗。',乐风仙子:'近似为同列击飞。',哥特:'首次命中偷取 8% 物理加成。',一只怪乐团:'免晕，首次施法后偷取敌方四项属性，召唤的攻击按分批伤害估算。'}
 let lastBadge=''
 function showTraits(){
  let b=summaries.map((s,i)=>'<button style="width:100%;text-align:left;font-size:12px;margin-bottom:6px;padding:6px" onclick="settings('+i+')"><strong style="color:'+colors[i]+'">'+T[i]+' · 羁绊与条件　›</strong><br>'+ (Object.entries(s.t).map(([k,v])=>v+k+(desc[k]?'':'*')).join('　')||'暂无激活')+'</button>').join('')
@@ -1136,7 +1271,7 @@ function showTraits(){
 function settings(i){
  stop();let p=params[i],s=summaries[i],list={reach:'花射单跳距离（估）',ric:'3/4 花射倍率 %',giftEvery:'每几轮信封附礼物（估）',ghp:'恶鬼基础生命（估）',gad:'恶鬼攻击（估）',heat:'高能流行热度',promo:'累计三星个数',lv:'玩家等级',gold:'存款',lost:'已损玩家血量',turn:'累计回合 / 假人已过阶段',int:'累计利息',unlock:'不同解锁单位数',kills:'装备 / 偶像参与击杀（默认）',ten:'坚定之心累计十秒数',gifts:'离子礼物数',exec:'五杀累计处决数',bling:'珠光贵气',music:'神秘乐器数量',signed:'签约棋子参与击杀（默认）',hat:'已有帽子数',range:'专属射程（0 自动）',cap:'专属蓝耗（0 估算）',spell:'专属主伤害（0 自动）',voidHP:'虚灵生命（0 按阶段估算）',voidAD:'虚灵攻击（0 按阶段估算）',soloRounds:'独自升级已过战斗数',dummyBase:'假人基础生命（0 自动估算）',statueHp:'雕像生命（0 估为原生命 25%）',statueDef:'雕像双抗（估）',spent:'声浪高涨已攒蓝量',kennenKills:'凯南累计击杀',lostHp:'假人化已献祭总生命',cornerKills:'冠军格已有参与击杀',hp:'指定单位额外生命',def:'额外双抗',as:'额外攻速 %',ad:'额外物理 %',ap:'额外法强 %',reg:'额外每秒回蓝'}
  let opt=(k,title,ls)=>'<label>'+title+'<select style="width:100%" name="'+k+'">'+ls.map(z=>'<option '+(z==p[k]?'selected':'')+' value="'+z+'">'+(z||'未指定')+'</option>').join('')+'</select></label>'
- modal(T[i]+' · 羁绊与条件','<small>同名只计一次，K/DA 取同名最高星。* 只计人数。非单人羁绊 '+s.multi+' 个，黄铜 '+s.bronze+' 个。基础规则取 LUM.GG，热更新优先。</small><div style="max-height:32vh;overflow:auto;margin:10px 0">'+Object.entries(s.ct).sort(([a],[b])=>Number(!!s.t[b])-Number(!!s.t[a])).map(([k,v])=>'<details><summary style="cursor:pointer;padding:5px;color:'+(s.t[k]?'#60e5c3':'#9baec5')+'">'+k+'　'+v+(k=='K/DA'?' 星':' 人')+' · '+(s.t[k]?'已开 '+s.t[k]:'未开')+'　'+(levels[k][0].find(n=>n>v)?'差 '+(levels[k][0].find(n=>n>v)-v):'最高档')+'</summary><small>'+frames[0].filter(a=>a.s==i&&has(a,k)).map(a=>a.n).join('、')+'<br>'+levels[k][0].join(' / ')+'　'+(desc[k]||'仅统计人数，未模拟特殊机制。')+'</small></details>').join('')+'</div><form id="rules"><details style="padding:8px"><summary>本局合奏成员 · 展开选择</summary><div class="grid">'+[...new Set(board.filter(z=>z.s==i&&!z.clone&&z.c).map(z=>z.n))].map(n=>'<label><input type="checkbox" name="collab" value="'+n+'" '+((p.collab||'').split(' ').includes(n)?'checked':'')+'>'+n+'</label>').join('')+'</div></details><label><input type="checkbox" name="off" '+(p.off?'checked':'')+'> 关闭本方羁绊用于对照</label><p class="dim">坐标以开战格为准，例如 A5、D4。多个格子用逗号隔开。指定棋子用于辅助装强化、四之力和自填加成。跨回合数据请填本场开战前的累计值。棋子单独设置的开战叠层优先。未指定时优先装备多的单位。</p><div class="grid">'+Object.entries({spot:'聚光灯',main:'心之钢本命',contract:'唱片签约格',target:'指定棋子',sea:'海之歌乐器'}).map(([k,n])=>'<label>'+n+'<input style="width:100%" name="'+k+'" pattern="[a-gA-G1-8 ，,]*" value="'+p[k]+'"></label>').join('')+opt('badge','水乳交融',['',...Object.keys(levels).filter(k=>gearDB[k+'纹章'])])+opt('song','娑娜客串',['',...bands])+opt('side','真实伤害',['A','B'])+Object.entries(list).map(([k,n])=>'<label>'+n+'<input name="'+k+'" required type="number" step="any" min="'+(k=='stage'?2:['lv','reach','giftEvery','ghp'].includes(k)?1:0)+'" max="'+({spent:649,stage:6,lv:11,reach:12,ric:100,lost:100,music:5,drum:18,dance:18}[k]||99999)+'" value="'+p[k]+'"></label>').join('')+'</div><div style="position:sticky;bottom:0;padding:10px;background:#142135"><button class="primary">应用并重算</button></div></form>')
+ modal(T[i]+' · 羁绊与条件','<small>同名只计一次，K/DA 取同名最高星。* 只计人数。非单人羁绊 '+s.multi+' 个，黄铜 '+s.bronze+' 个。基础规则取 LUM.GG，热更新优先。</small><div style="max-height:32vh;overflow:auto;margin:10px 0">'+Object.entries(s.ct).sort(([a],[b])=>Number(!!s.t[b])-Number(!!s.t[a])).map(([k,v])=>'<details><summary style="cursor:pointer;padding:5px;color:'+(s.t[k]?'#60e5c3':'#9baec5')+'">'+k+'　'+v+(k=='K/DA'?' 星':' 人')+' · '+(s.t[k]?'已开 '+s.t[k]:'未开')+'　'+(levels[k][0].find(n=>n>v)?'差 '+(levels[k][0].find(n=>n>v)-v):'最高档')+'</summary><small>'+frames[0].filter(a=>a.s==i&&has(a,k)).map(a=>a.n).join('、')+'<br>'+levels[k][0].join(' / ')+'　'+(desc[k]||'仅统计人数，未模拟特殊机制。')+'</small></details>').join('')+'</div><form id="rules"><details style="padding:8px"><summary>本局合奏成员 · 展开选择</summary><div class="grid">'+[...new Set(board.filter(z=>z.s==i&&!z.clone&&z.c).map(z=>z.n))].map(n=>'<label><input type="checkbox" name="collab" value="'+n+'" '+((p.collab||'').split(' ').includes(n)?'checked':'')+'>'+n+'</label>').join('')+'</div></details><label><input type="checkbox" name="off" '+(p.off?'checked':'')+'> 关闭本方羁绊用于对照</label><p class="dim">坐标以开战格为准，例如 A5、D4。多个格子用逗号隔开。指定棋子用于辅助装强化、四之力和自填加成。跨回合数据请填本场开战前的累计值。棋子单独设置的开战叠层优先。未指定时优先装备多的单位。</p><div class="grid">'+Object.entries({spot:'聚光灯',main:'心之钢本命',contract:'唱片签约格',target:'指定棋子',sea:'乐器格（留空自动）'}).map(([k,n])=>'<label>'+n+'<input style="width:100%" name="'+k+'" pattern="[a-gA-G1-8 ，,]*" value="'+p[k]+'"></label>').join('')+opt('badge','水乳交融',['',...Object.keys(levels).filter(k=>gearDB[k+'纹章'])])+opt('song','娑娜客串',['',...bands])+opt('side','真实伤害',['A','B'])+Object.entries(list).map(([k,n])=>'<label>'+n+'<input name="'+k+'" required type="number" step="any" min="'+(k=='stage'?2:['lv','reach','giftEvery','ghp'].includes(k)?1:0)+'" max="'+({spent:649,stage:6,lv:11,reach:12,ric:100,lost:100,music:5,drum:18,dance:18}[k]||99999)+'" value="'+p[k]+'"></label>').join('')+'</div><div style="position:sticky;bottom:0;padding:10px;background:#142135"><button class="primary">应用并重算</button></div></form>')
  if(team[i].includes('假人化')){
   const el=document.createElement('button')
   el.type='button';el.textContent='按现有棋子计算献祭并换成假人（可撤销）'
@@ -1311,6 +1446,7 @@ function editKillStacks(){
 
 function morePanel(a){
  let html=rolePanel(a)
+ if(!a.pet&&(a.sea||a.sum.t.海之歌===7&&has(a,'海之歌')))html+='<p style="color:#ffdb95">'+(a.sea?'乐器覆盖':'仅海风')+(a.seaAS?' · 攻速 +'+Math.round(100*a.seaAS)+'%':'')+'<br>实际治疗 '+Math.round(a.seaHeal||0)+' · 回蓝 '+ +(a.seaMana||0).toFixed(1)+'</p>'
 
  if(a.rider)html+='<p class="tag">提伯斯骑乘中 · 免疫伤害</p>'
  if(a.hero)html+='<p class="dim">'+a.hero+' · '+heroInfo[a.n][4]+'<br>射程 '+a.r+' · 蓝耗 '+a.cap+'（默认蓝耗估算，可在条件页调整）'+'</p>'
@@ -1501,7 +1637,7 @@ function placeHot(s,i){
  const c=hotComps[i],sideUnits=c.pieces.map(([n,p,h,g])=>({...build(n,s?p:55-p,h),items:g.slice()}))
  begin()
  board=board.filter(a=>a.s!==s).concat(sideUnits)
- params[s].lv=sideUnits.length
+ params[s].sea='';params[s].lv=sideUnits.length
  sel=sideUnits.find(x=>x.items.length&&x.r>=3)?.id||sideUnits[0].id
  box.close();refresh()
  $('msg').textContent=T[s]+' · '+c.title+' 已载入，保留当前海克斯与羁绊设置。可点「优化站位」试算。'
@@ -1544,7 +1680,9 @@ async function bestLayout(s){
  const own=board.filter(a=>a.s===s),base=own.map(a=>a.p)
  if(!own.length||own.length===board.length){modal('优化站位','<p>请先给双方都放上棋子。</p>');return}
  const plans=[],seen=new Set()
- function add(l){let k=l.join(',');if(!seen.has(k)){seen.add(k);plans.push(l)}}
+ function add(l){
+  if(params[s].sea&&l.some(i=>tileList(s).includes(i)))return
+  let k=l.join(',');if(!seen.has(k)){seen.add(k);plans.push(l)}}
  const mirror=p=>row(p)*7+6-p%7
  add(base);add(base.map(mirror))
  const priority=(a,b)=>(b.items?.length||0)-(a.items?.length||0)||b.star*b.c-a.star*a.c
@@ -1566,7 +1704,7 @@ async function bestLayout(s){
   for(let i of [0,6,2,4])swap(l,carry,(carry?.r>=3?back-step:front+step)+i)
   for(const a of main.filter(x=>x.items?.length&&x!==tank&&x!==carry))swap(l,a,mirror(l[own.indexOf(a)]))
  }
- variants(base);variants(plans[1])
+ variants(base);if(plans[1])variants(plans[1])
  modal(T[s]+' · 优化站位','<p>固定对面阵容，试算左右换边、前排对位和输出位。胜负优先，其次看双方剩余血量差、人数差和耗时。</p><progress id="optBar" class="full" value="0" max="1"></progress><p id="optStatus">正在推演…</p><div id="optResult"></div>')
  const bar=$('optBar'),info=$('optStatus'),result=$('optResult'),old=scoreLayout(s)
  let best=old,layout=base,done=1
