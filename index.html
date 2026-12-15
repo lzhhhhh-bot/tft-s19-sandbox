@@ -4,7 +4,21 @@
 <link rel="icon" href="./icon.svg">
 <style>
 *{box-sizing:border-box}body{background:#0a101b;color:#edf4ff;font:14px/1.55 "Microsoft Yahei",sans-serif;margin:0;--mint:#60e5c3;--red:#ff927f;--line:#2a384d}main{max-width:1410px;padding:16px 24px;margin:auto}header,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{margin-bottom:15px}h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:1px}h2{font-size:16px}small,.dim{color:#9baec5;font-size:12px}b,a,time{color:var(--mint)}.red{color:var(--red)}.push{margin-left:auto}.tag{background:#153831;color:var(--mint);font-weight:bold;border-radius:6px;padding:3px 9px;font-size:12px}button,input,select{font:inherit;color:inherit;background:#1a263a;border:1px solid #324259;border-radius:7px;padding:7px 10px;min-width:0;cursor:pointer}button:hover,button.on,select:hover{border-color:var(--mint);color:var(--mint)}button.primary{background:var(--mint);color:#08251f;border:0;font-weight:bold}button:disabled{opacity:.4}input{cursor:text}input[type=range],input[type=checkbox]{accent-color:var(--mint);cursor:pointer;padding:0}.layout{display:grid;grid-template-columns:235px 1fr 288px;gap:14px}section{background:#101a2b;border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}.full{width:100%;margin:10px 0}.tabs{display:flex;gap:3px}.tabs button{padding:4px 0;flex:1}.list{overflow:auto;max-height:clamp(390px,60vh,740px);margin-top:8px;scrollbar-width:thin;scrollbar-color:#344157 transparent}.list button{border:none;border-bottom:1px solid #233043;display:flex;align-items:center;background:none;text-align:left;width:100%;padding:9px 4px;gap:10px}.list button:hover,.list button.on{background:#1c3141}.cost{border:1px solid;border-radius:6px;width:28px;height:32px;display:grid;place-content:center;flex:none;font-weight:bold}canvas{display:block;width:100%;max-width:clamp(465px,66vh,780px);margin:0 auto;touch-action:none;cursor:pointer}.arena{background:radial-gradient(ellipse at 50% 50%,#1c2b40,#0e1727 78%)}.strip{display:flex;align-items:center;gap:9px}.bar{height:5px;background:#29364a;flex:1;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint)}.strip:first-child i{background:var(--red)}hr{border:none;border-top:1px solid var(--line);margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.grid div{padding:6px 9px;background:#18253a;border-radius:7px}.grid strong{display:block;font-size:15px}time{font: bold 17px monospace}.log{max-height:150px;overflow:auto;font-size:12px}.log div{padding:4px;border-bottom:1px solid #243148}.log span{font-family:monospace;color:#88acd4;margin-right:8px}dialog{color:inherit;background:#142135;border:1px solid #425775;border-radius:15px;width:min(540px,95vw)}dialog::backdrop{background:#000a}dialog p{margin:12px 0}label input[type=number]{width:100%}#msg{min-height:25px;color:#ffd788;text-align:center;font-size:13px;margin:7px 0}#trace{margin-left:auto}.stats{font-size:13px;color:#bdd0e5;line-height:1.85}#slider{flex:1;width:80px}.foot{margin:12px 0;text-align:center}#info{min-height:240px}.score{font:14px monospace} @media(max-width:1080px){.layout{grid-template-columns:190px 1fr}.right{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:15px}.right>hr{display:none}}@media(max-width:740px){main{padding:9px}.layout,.right{display:block}section{margin-bottom:10px;padding:10px}.list{max-height:130px;display:grid;grid-template-columns:1fr 1fr}header .push{margin:0}button{padding:6px}h1{font-size:18px}}
-@media(max-width:740px){.layout{display:flex;flex-direction:column}.layout>section{width:100%}.list button{overflow-wrap:anywhere}.strip button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{overflow-wrap:anywhere}input,select{font-size:16px}header{gap:6px}.row{gap:6px}.push{margin-left:0}dialog{max-height:88dvh}.arena{padding:8px}#clock{font-size:14px}}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}</style><main>
+@media(max-width:740px){.layout{display:flex;flex-direction:column}.layout>section{width:100%}.list button{overflow-wrap:anywhere}.strip button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{overflow-wrap:anywhere}input,select{font-size:16px}header{gap:6px}.row{gap:6px}.push{margin-left:0}dialog{max-height:88dvh}.arena{padding:8px}#clock{font-size:14px}}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.sideTools{display:flex;gap:5px;flex:none}
+.strip .sideTools button{font-size:12px;padding:5px 8px}
+.hotBtn,.hotRow b,.hotGear strong{color:var(--mint)}
+.strip:first-child .hotBtn{color:var(--red)}
+.strip>button{max-width:24%!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hotHint{font-size:12px;color:#afc5dd;margin:9px 0}
+#hotList{max-height:55dvh;overflow:auto;scrollbar-width:thin}
+.hotRow{display:block;width:100%;text-align:left;padding:11px 12px;margin:0 0 8px}
+.hotRow b{font-size:15px}.hotNames{display:block;color:#b8c9dd;font-size:12px;margin:5px 0 7px;white-space:normal}
+.hotGear{display:grid;grid-template-columns:5.5em 1fr;white-space:normal;gap:4px;font-size:12px;line-height:1.65}
+.hotGear strong{font-weight:500}
+#optBar{accent-color:var(--mint)}
+@media(max-width:1100px){.strip{flex-wrap:wrap;gap:5px}.strip>button{max-width:32%!important}.sideTools{order:6;width:100%}.sideTools button{flex:1}.strip .score{font-size:12px}}
+</style><main>
 <header><svg width="32" height="34" viewBox="0 0 32 34"><path d="M16 1L30 9V25L16 33L2 25V9Z" fill="#60e5c3"/><path d="M8 17l5 5 11-12M16 25l8-8" stroke="#102535" stroke-width="3" fill="none"/></svg><h1>云顶站位沙盘</h1><span class="tag">S19 · 19.1c</span><small>战斗近似推演</small><button class="push" id="demo">阿狸 vs 烬</button><button id="flip">我方换边</button><button id="save">保存站位</button><button id="load">读取</button><button id="replays" class="primary">录像对照</button><button id="lab">专项对位</button><button id="lookup">数值速查</button><button id="pics">导入头像</button><button id="help">版本与规则</button></header>
 <div class="row" style="padding:9px 13px;background:#121f32;border:1px solid #2a384d;border-radius:11px;margin:0 0 12px"><b>当前阶段</b><select id="phase" aria-label="阶段"></select>－<select id="roundNo" aria-label="回合"></select><button id="roleAS"></button><small>双方共用</small><button class="push" id="mix0"></button><button id="mix1"></button></div><div class="layout"><section><div class="row"><h2>棋子库</h2><small id="count" class="push"></small></div><input class="full" id="query" placeholder="搜棋子、羁绊或外号"><div class="tabs" id="tabs"></div><div id="list" class="list"></div><hr><small>选棋子后点空格上场。上半区是对手，下半区是我方。拖动可换位，右键下场。</small></section>
 <section class="arena"><div class="strip"><strong class="red">对手</strong><span id="opp"></span><div class="bar"><i id="ob"></i></div><span class="score" id="os"></span></div>
@@ -1092,6 +1106,114 @@ function latePicker(){
 }
 
 for(let [k,v] of Object.entries({"飞升": "在战斗开始12秒后，你的弈子们会获得35%伤害增幅。", "蘑菇大礼包": "获得6个蘑菇，每个蘑菇提供其中一项奖励：1次刷新、2经验值或3玩家生命值。<br><br>蘑菇有小概率变成巨型蘑菇，提供双倍战利品。", "存心失利": "在你输掉战斗之后，获得2金币和1次免费的商店刷新。", "带之工匠": "获得1件由【巨人腰带】合成的随机成装。", "带之工匠 II": "立刻获得1件由【巨人腰带】合成的随机成装，并在1个回合后再获得1件。", "作弊代码II": "立刻以及每阶段开始时，获得1条新的“作弊码”。当你完成“作弊码”规定的动作序列时，获得1个奖励(每条“作弊码”仅限1次)。", "清晰头脑": "如果在一个玩家对战回合结束时你的备战席没有任何弈子，则获得3经验。", "黄金命运": "获得1个随机黄金阶强化符文和3金币。", "前线地基": "获得1个2星1费坦克弈子，以及一个与其职业相匹配的纹章。", "拥抱": "战斗开始时：友军为其他邻格友军提供7护甲和魔法抗性。此效果可叠加。", "拥抱 II": "战斗开始时：友军为其他邻格友军提供10护甲和魔法抗性。此效果可叠加。", "能量圣杯": "获得1个【能量圣杯】，该装备能提供25%法术加成和1法力回复给携带者和同一排2格内的友军。", "兰顿之兆": "获得1个【兰顿之兆】，该装备能提供33护甲和魔法抗性给携带者和1格内的友军。", "基克的先驱": "获得1个【基克的先驱】，该装备能提供33%攻击速度给携带者和同一排2格内的友军。", "兹若特传送门": "获得1个【兹若特传送门】，该装备能召唤1个大型虚灵。", "时间跳跃": "在接下来的3个回合中禁用你的商店。然后获得32经验值。", "等待得值": "你首次将1个弈子升至3星时，在剩余游戏时间内的每回合都会获得1个其1星复制体。将与该弈子相同的弈子再次升至3星时，还会提供更多的1星复制体。获得1个【次级英雄复制器】。", "生日聚会": "获得1个随机2星2费弈子。在6级时，获得1件随机基础装备。在9级时，获得1个随机2星5费弈子。<br><br>2024【画中灵】全球总决赛", "专属定制": "获得1个【幸运装备宝箱】和1个【装备拆卸器】和7金币。", "心之钢": "获得1个【坚定之心】。【坚定之心】的携带者每存活10秒，【坚定之心】就会额外获得18永久最大生命值。", "英勇福袋": "获得2个【次级英雄复制器】。获得6金币。", "魔法投掷": "投掷3个骰子，基于总点数获得奖励。", "物尽其用": "获得3金币。在每场玩家对战回合结束时，如果你的备战席没有任何装备(消耗品除外)，获得2经验值。", "物尽其用+": "立刻获得4金币和10经验值。在每场玩家对战回合结束时，如果你的备战席没有任何装备(消耗品除外)，获得2经验值。"}))hexDB[k]??=v
+
+const hotComps=[{"title":"编舞师阿狸","key":"choreographer_ahri","code":"023E94013EE41241D43E418411439000TFTSet19","pieces":[["阿狸",55,2,["珠光护手","朔极之矛","强袭者的链枷"]],["盖伦",31,2,["斯特拉克的挑战护手","斯特拉克的挑战护手","石像鬼石板甲"]],["拉露恩",49,2,["莫雷洛秘典","虚空之杖","朔极之矛"]],["蕾欧娜",30,2,[]],["奈德丽",50,1,[]],["永恩",33,2,[]],["玛尔扎哈",53,2,[]],["奎桑提",32,2,[]],["佛耶戈",29,2,[]]]},{"title":"主宰男枪 · 薇恩","key":"graves","code":"0243744244943F420435402430447000TFTSet19","pieces":[["薇恩",55,2,["鬼索的狂暴之刃","海妖之怒","最后的轻语"]],["扎克",31,2,["石像鬼石板甲","振奋盔甲","狂徒铠甲"]],["格雷福斯",40,2,["斯特拉克的挑战护手","正义之手","强袭者的链枷"]],["约里克",32,2,[]],["派克",28,1,[]],["崔斯特",54,1,[]],["纳尔",50,2,[]],["塔里克",30,2,[]],["奥拉夫",29,2,[]]]},{"title":"古典乐烬","key":"classical_flex","code":"0243240843A42A41941140044A415000TFTSet19","pieces":[["锤石",31,2,["石像鬼石板甲","振奋盔甲","冕卫"]],["烬",55,2,["无尽之刃","最后的轻语","死亡之刃"]],["弗拉基米尔",39,1,["蓝霸符","莫雷洛秘典","珠光护手"]],["史密奇",28,1,[]],["梅尔",49,2,[]],["奎桑提",30,2,[]],["加里奥",32,2,[]],["内瑟斯",33,2,[]],["卢锡安",54,2,[]]]},{"title":"护卫贾克斯","key":"bodyguard_renata","code":"0240742744A43841241141340F443000TFTSet19","pieces":[["贾克斯",33,3,["朔极之矛","泰坦的坚决","饮血剑"]],["萨勒芬妮",55,3,["虚空之杖","莫雷洛秘典","朔极之矛"]],["内瑟斯",31,3,["冕卫","振奋盔甲","狂徒铠甲"]],["蔚",28,1,[]],["蕾欧娜",32,2,[]],["奎桑提",30,2,[]],["莉莉娅",29,2,[]],["凯南",34,2,[]],["泽丽",49,1,[]]]},{"title":"阿萝拉","key":"aurora","code":"023F33ED4144194203F442D400422000TFTSet19","pieces":[["阿萝拉",55,2,["朔极之矛","珠光护手","强袭者的链枷"]],["阿利斯塔",31,2,["圣盾使的誓约","圣盾使的誓约","振奋盔甲"]],["洛克",33,2,["珠光护手","正义之手","强袭者的链枷"]],["梅尔",49,2,[]],["派克",34,1,[]],["巴德",53,2,[]],["斯维因",30,2,[]],["加里奥",32,2,[]],["芮尔",29,1,[]]]},{"title":"奇亚娜","key":"qiyana_reroll","code":"024213FE4033FC4493F341140F000000TFTSet19","pieces":[["奇亚娜",34,3,["正义之手","正义之手","夜之锋刃"]],["伊芙琳",29,2,["纳什之牙","强袭者的链枷","灭世者的死亡之帽"]],["古拉加斯",31,3,["薄暮法袍","日炎斗篷","石像鬼石板甲"]],["艾克",32,2,[]],["格雷福斯",40,2,[]],["阿萝拉",55,2,[]],["奎桑提",30,2,[]],["凯南",28,2,[]]]},{"title":"爵士乐泽丽","key":"jazz","code":"024433FB42A43841E4124484003F4407TFTSet19","pieces":[["泽丽",55,1,["朔极之矛","无尽之刃","强袭者的链枷"]],["蒙多医生",31,1,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["史密奇",28,1,[]],["蔚",33,1,["斯特拉克的挑战护手","泰坦的坚决","正义之手"]],["努努和威朗普",30,1,[]],["蕾欧娜",32,2,[]],["洛",40,1,[]],["加里奥",29,2,[]],["巴德",49,2,[]],["贾克斯",34,2,[]]]},{"title":"德莱文卡莎","key":"draven_kaisa","code":"023FA40A3F640542D437435447000000TFTSet19","pieces":[["德莱文",55,3,["无尽之刃","朔极之矛","强袭者的链枷"]],["卡莎",49,3,["鬼索的狂暴之刃","海妖之怒","海妖之怒"]],["布隆",31,3,["石像鬼石板甲","振奋盔甲","冕卫"]],["俄洛伊",32,2,[]],["斯维因",30,2,[]],["薇恩",54,2,[]],["崔斯特",50,1,[]],["奥拉夫",28,2,[]]]},{"title":"爵士金克丝","key":"mel_yuumi","code":"0242940944141942A3F64003F0415000TFTSet19","pieces":[["希瓦娜",31,2,["石像鬼石板甲","振奋盔甲","狂徒铠甲"]],["金克丝",55,2,["鬼索的狂暴之刃","无尽之刃","最后的轻语"]],["悠米",49,2,["珠光护手","朔极之矛","灭世者的死亡之帽"]],["梅尔",53,2,[]],["史密奇",33,1,[]],["布隆",30,2,[]],["加里奥",32,2,[]],["安妮",29,2,[]],["卢锡安",50,2,[]]]},{"title":"K/DA 妮蔻","key":"kda_neeko","code":"024274033FE41C3EC4134123FC000000TFTSet19","pieces":[["萨勒芬妮",55,3,["虚空之杖","莫雷洛秘典","朔极之矛"]],["古拉加斯",31,3,["石像鬼石板甲","狂徒铠甲","冕卫"]],["伊芙琳",29,2,[]],["妮蔻",49,3,["珠光护手","强袭者的链枷","朔极之矛"]],["阿卡丽·K",34,1,[]],["莉莉娅",30,2,[]],["蕾欧娜",32,2,[]],["艾克",33,2,[]]]},{"title":"艾希","key":"ashe_reroll","code":"023F23F041644243044443F42E000000TFTSet19","pieces":[["艾希",55,3,["无尽之刃","死亡之刃","最后的轻语"]],["安妮",31,3,["石像鬼石板甲","石像鬼石板甲","冕卫"]],["璐璐",49,3,["朔极之矛","朔极之矛","灭世者的死亡之帽"]],["扎克",30,2,[]],["塔里克",32,2,[]],["吉格斯",54,2,[]],["约里克",29,2,[]],["辛德拉",51,2,[]]]},{"title":"超流行乐","key":"hyperpop","code":"0241042743144440142D41643441D000TFTSet19","pieces":[["可酷伯",31,3,["石像鬼石板甲","石像鬼石板甲","振奋盔甲"]],["萨勒芬妮",49,2,["虚空之杖","莫雷洛秘典","朔极之矛"]],["提莫",55,1,["珠光护手","朔极之矛","强袭者的链枷"]],["吉格斯",53,3,[]],["盖伦",30,2,[]],["斯维因",32,2,[]],["璐璐",50,2,[]],["崔丝塔娜",54,2,[]],["奈德丽",51,1,[]]]},{"title":"离子火花金克丝","key":"ionic_spark","code":"024094294043F341A3FB4124333F03FDTFTSet19","pieces":[["金克丝",55,2,["鬼索的狂暴之刃","无尽之刃","强袭者的链枷"]],["希瓦娜",31,2,["石像鬼石板甲","振奋盔甲","狂徒铠甲"]],["格温",40,1,[]],["阿萝拉",49,2,["朔极之矛","虚空之杖","莫雷洛秘典"]],["厄运小姐",53,1,[]],["蒙多医生",30,1,[]],["蕾欧娜",32,2,[]],["提伯斯",29,2,[]],["安妮",33,2,[]],["伊莉丝",28,2,[]]]},{"title":"国风霞","key":"gu_feng","code":"0243C43B44F40641A3FB4123EE411000TFTSet19","pieces":[["霞",55,2,["无尽之刃","强袭者的链枷","朔极之矛"]],["孙悟空",31,2,["冕卫","振奋盔甲","石像鬼石板甲"]],["李青",33,1,["斯特拉克的挑战护手","饮血剑","夜之锋刃"]],["迦娜",49,1,[]],["厄运小姐",53,1,[]],["蒙多医生",30,1,[]],["蕾欧娜",32,2,[]],["拉露恩",50,2,[]],["奎桑提",29,2,[]]]},{"title":"五杀凯尔","key":"pentakill","code":"0244B40D43F41442D44840B439447000TFTSet19","pieces":[["莫德凯撒",33,1,["夜之锋刃","鬼索的狂暴之刃","饮血剑"]],["凯尔",55,2,["珠光护手","红霸符","虚空之杖"]],["约里克",31,2,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["洛克",29,2,[]],["斯维因",30,2,[]],["洛",39,1,[]],["卡尔萨斯",49,2,[]],["佛耶戈",34,2,[]],["奥拉夫",32,2,[]]]},{"title":"海之歌塔莉垭","key":"beach_pop","code":"0244244942F441420445405424430000TFTSet19","pieces":[["扎克",31,2,["石像鬼石板甲","振奋盔甲","冕卫"]],["格雷福斯",40,2,[]],["塔莉垭",55,1,["朔极之矛","珠光护手","大天使之杖"]],["悠米",49,2,["朔极之矛","虚空之杖","莫雷洛秘典"]],["派克",28,1,[]],["佐伊",51,2,[]],["俄洛伊",32,2,[]],["雷克顿",29,2,[]],["塔里克",30,2,[]]]},{"title":"舞者佛耶戈","key":"slayer_reroll","code":"023EF4393F743D43E4013F840E000000TFTSet19","pieces":[["阿木木",31,3,["石像鬼石板甲","振奋盔甲","狂徒铠甲"]],["佛耶戈",33,3,["无尽之刃","正义之手","强袭者的链枷"]],["贝蕾亚",29,3,["斯特拉克的挑战护手","泰坦的坚决","死亡之刃"]],["亚索",34,2,[]],["永恩",28,2,[]],["盖伦",32,2,[]],["卡蜜尔",30,2,[]],["凯隐",40,2,[]]]},{"title":"赛娜","key":"senna_reroll","code":"024263EF43D43C3EA3FC43E40F000000TFTSet19","pieces":[["赛娜",55,3,["朔极之矛","朔极之矛","无尽之刃"]],["阿木木",31,3,["石像鬼石板甲","振奋盔甲","冕卫"]],["亚索",28,2,["正义之手","斯特拉克的挑战护手","泰坦的坚决"]],["霞",49,2,[]],["阿卡丽·真",34,1,[]],["艾克",32,2,[]],["永恩",29,2,[]],["凯南",30,2,[]]]},{"title":"心之钢厄斐琉斯","key":"heartsteel","code":"023F143E4123EE3FB41142840E3FF000TFTSet19","pieces":[["厄斐琉斯",55,1,["无尽之刃","鬼索的狂暴之刃","强袭者的链枷"]],["永恩",33,2,["无尽之刃","斯特拉克的挑战护手","正义之手"]],["蕾欧娜",31,2,["狂徒铠甲","振奋盔甲","石像鬼石板甲"]],["拉露恩",49,2,[]],["蒙多医生",32,1,[]],["奎桑提",30,2,[]],["瑟提",29,2,[]],["凯隐",28,2,[]],["伊泽瑞尔",53,2,[]]]},{"title":"天才玛尔扎哈","key":"prodigy_malzahar","code":"023EF4183EE3F53FC3F641741C000000TFTSet19","pieces":[["阿木木",31,3,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["玛尔扎哈",55,3,["珠光护手","强袭者的链枷","灭世者的死亡之帽"]],["拉露恩",49,2,["朔极之矛","虚空之杖","莫雷洛秘典"]],["纳什男爵",37,1,[]],["艾克",32,2,[]],["布隆",30,2,[]],["拉克丝",53,2,[]],["妮蔻",50,2,[]]]},{"title":"花式射手薇恩","key":"rock","code":"0243744243543F3FA4203F6402447000TFTSet19","pieces":[["薇恩",55,2,["鬼索的狂暴之刃","海妖之怒","巨人杀手"]],["扎克",31,2,["狂徒铠甲","圣盾使的誓约","石像鬼石板甲"]],["崔斯特",54,1,["朔极之矛","莫雷洛秘典","最后的轻语"]],["约里克",32,2,[]],["德莱文",49,2,[]],["派克",28,1,[]],["布隆",30,2,[]],["纳尔",50,2,[]],["奥拉夫",33,2,[]]]},{"title":"娑娜九五","key":"sona","code":"0242C3FB42A41944841240142D411400TFTSet19","pieces":[["娑娜",55,1,["蓝霸符","朔极之矛","适应性头盔"]],["蒙多医生",31,1,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["史密奇",28,1,[]],["梅尔",49,2,["朔极之矛","虚空之杖","莫雷洛秘典"]],["洛",40,1,[]],["蕾欧娜",30,2,[]],["盖伦",32,2,[]],["斯维因",29,2,[]],["奎桑提",33,2,[]],["加里奥",34,2,[]]]},{"title":"摇滚薇恩","key":"rock_vayne","code":"0243743F42043541442D4363F8447000TFTSet19","pieces":[["薇恩",55,2,["海妖之怒","死亡之刃","鬼索的狂暴之刃"]],["约里克",31,2,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["派克",33,1,["正义之手","斯特拉克的挑战护手","泰坦的坚决"]],["崔斯特",49,1,[]],["洛克",29,2,[]],["斯维因",32,2,[]],["韦鲁斯",53,2,[]],["卡蜜尔",34,2,[]],["奥拉夫",30,2,[]]]},{"title":"真实伤害赛娜","key":"true_damage","code":"0242643D3EA41A4123FC43E3FB40F000TFTSet19","pieces":[["赛娜",55,3,["无尽之刃","朔极之矛","朔极之矛"]],["亚索",29,2,["正义之手","斯特拉克的挑战护手","泰坦的坚决"]],["阿卡丽·真",34,1,[]],["厄运小姐",49,1,[]],["蕾欧娜",30,2,[]],["艾克",31,2,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["永恩",33,2,[]],["蒙多医生",32,1,[]],["凯南",28,2,[]]]},{"title":"爵士薇恩","key":"jazz_vayne","code":"0242243743A42A42042D44840043E425TFTSet19","pieces":[["芮尔",31,1,["石像鬼石板甲","狂徒铠甲","振奋盔甲"]],["薇恩",55,2,["海妖之怒","无尽之刃","鬼索的狂暴之刃"]],["弗拉基米尔",39,1,["朔极之矛","虚空之杖","莫雷洛秘典"]],["史密奇",28,1,[]],["派克",34,1,[]],["斯维因",32,2,[]],["洛",36,1,[]],["加里奥",30,2,[]],["永恩",33,2,[]],["莎弥拉",49,2,[]]]}]
+for(const s of [0,1]){
+ const tools=document.createElement('div')
+ tools.className='sideTools'
+ tools.innerHTML='<button class="hotBtn" aria-label="'+T[s]+'热门阵容">热门阵容</button><button aria-label="'+T[s]+'优化站位">优化站位</button>'
+ tools.firstChild.onclick=()=>openHot(s)
+ tools.lastChild.onclick=()=>bestLayout(s)
+ $('team'+s).after(tools)
+}
+function placeHot(s,i){
+ const c=hotComps[i],sideUnits=c.pieces.map(([n,p,h,g])=>({...build(n,s?p:55-p,h),items:g.slice()}))
+ begin()
+ board=board.filter(a=>a.s!==s).concat(sideUnits)
+ params[s].lv=sideUnits.length
+ sel=sideUnits.find(x=>x.items.length&&x.r>=3)?.id||sideUnits[0].id
+ box.close();refresh()
+ $('msg').textContent=T[s]+' · '+c.title+' 已载入，保留当前海克斯与羁绊设置。可点「优化站位」试算。'
+}
+function openHot(s){
+ stop()
+ modal(T[s]+' · 热门阵容','<input type="search" class="full" id="hotQuery" aria-label="搜索热门阵容" placeholder="搜阵容、棋子、羁绊，或粘贴收录的阵容码"><div class="hotHint">点阵容直接替换'+T[s]+'，保留海克斯和阶段。可撤销。未标星级默认为二星。<br>19.1c · <a href="https://tftable.cc/" target="_blank" rel="noopener">TFTABLE</a> 阵容快照，站位、星级与部分配装为建议值。</div><div id="hotList"></div>')
+ const q=$('hotQuery'),list=$('hotList')
+ function filter(){
+ const word=q.value.trim().toLowerCase(),name=aliases[word]||({vn:'薇恩',男枪:'格雷福斯',琴女:'娑娜',吸血鬼:'弗拉基米尔',女枪:'厄运小姐',铁男:'莫德凯撒',武器:'贾克斯',卡牌:'崔斯特'}[word]||word)
+ list.innerHTML=hotComps.map((c,i)=>{
+ let text=c.pieces.map(([n,p,h,g])=>n+units[n].tag+g.join('')).join(' ')
+ if(![c.title,c.key,c.code,text].join(' ').toLowerCase().includes(String(name).toLowerCase())&&!c.title.toLowerCase().includes(word))return ''
+
+ return '<button class="hotRow" onclick="placeHot('+s+','+i+')"><span class="row"><b>'+c.title+'</b><small class="push">'+c.pieces.length+' 人 · 载入'+T[s]+' →</small></span><span class="hotNames">'+c.pieces.map(x=>x[0]+(x[2]===3?'三星':x[2]===1?'一星':'')).join(' · ')+'</span>'+c.pieces.filter(x=>x[3].length).map(([n,p,h,g])=>'<span class="hotGear"><strong>'+n+'</strong><span>'+g.map(x=>aliases[x]||x).join(' / ')+'</span></span>').join('')+'</button>'
+ }).join('')||'<p>没有匹配的阵容。可搜主 C 名字，或粘贴本页收录的 25 套阵容码。</p>'
+ list.scrollTop=0
+ }
+ q.oninput=filter
+ q.onpaste=e=>{
+ const v=e.clipboardData.getData('text').toUpperCase()
+ const i=hotComps.findIndex(c=>v.includes(c.code.toUpperCase()))
+ if(i>=0){e.preventDefault();placeHot(s,i)}
+ }
+ filter();box.scrollTop=0
+}
+function scoreLayout(s){
+ const f=frames.at(-1),live=t=>f.filter(z=>z.s===t&&z.hp>0)
+ const a=live(s),b=live(1-s),hp=l=>Math.round(l.reduce((h,u)=>h+u.hp,0)),seconds=(frames.length-1)/10
+ const w=a.length&&!b.length?1:b.length&&!a.length?-1:0
+ const label=(w>0?'胜':w<0?'负':a.length?'超时':'平')+' · '+seconds.toFixed(1)+' 秒 · '+T[s]+'剩 '+a.length+' 人 '+hp(a)+' 血，'+T[1-s]+'剩 '+b.length+' 人 '+hp(b)+' 血'
+ return {label,rank:[w,hp(a)-hp(b),a.length-b.length,-w*seconds]}
+}
+function isBetter(x,y){
+ for(let i=0;i<x.rank.length;i++)if(x.rank[i]!==y.rank[i])return x.rank[i]>y.rank[i]
+ return false
+}
+async function bestLayout(s){
+ stop()
+ const own=board.filter(a=>a.s===s),base=own.map(a=>a.p)
+ if(!own.length||own.length===board.length){modal('优化站位','<p>请先给双方都放上棋子。</p>');return}
+ const plans=[],seen=new Set()
+ function add(l){let k=l.join(',');if(!seen.has(k)){seen.add(k);plans.push(l)}}
+ const mirror=p=>row(p)*7+6-p%7
+ add(base);add(base.map(mirror))
+ const priority=(a,b)=>(b.items?.length||0)-(a.items?.length||0)||b.star*b.c-a.star*a.c
+ const main=own.filter(a=>!a.clone&&a.c).sort(priority)
+ const tank=main.find(a=>a.role.includes('坦克'))||main.find(a=>a.r<3)
+ const carry=main.find(a=>a.r>=3&&a.items?.length)||main.find(a=>a!==tank)||main[0]
+ const front=s?28:21,back=s?49:0,step=s?7:-7
+ function swap(l,a,p){
+  if(!a)return
+  const i=own.indexOf(a),j=l.indexOf(p),v=l.slice()
+  if(j>=0)v[j]=l[i]
+  v[i]=p;add(v)
+ }
+ function variants(l){
+  for(let i of [0,6,3,1,5,2,4]){
+   swap(l,tank,front+i)
+   swap(l,carry,(carry?.r>=3?back:front)+i)
+  }
+  for(let i of [0,6,2,4])swap(l,carry,(carry?.r>=3?back-step:front+step)+i)
+  for(const a of main.filter(x=>x.items?.length&&x!==tank&&x!==carry))swap(l,a,mirror(l[own.indexOf(a)]))
+ }
+ variants(base);variants(plans[1])
+ modal(T[s]+' · 优化站位','<p>固定对面阵容，试算左右换边、前排对位和输出位。胜负优先，其次看双方剩余血量差、人数差和耗时。</p><progress id="optBar" class="full" value="0" max="1"></progress><p id="optStatus">正在推演…</p><div id="optResult"></div>')
+ const bar=$('optBar'),info=$('optStatus'),result=$('optResult'),old=scoreLayout(s)
+ let best=old,layout=base,done=1
+ function evaluate(l){
+  const state={board,frames,events,summaries,uid}
+  try{
+   board=board.map(a=>a.s===s?{...a,p:l[own.indexOf(a)]}:{...a})
+   simulate()
+   return scoreLayout(s)
+  }finally{({board,frames,events,summaries,uid}=state)}
+ }
+ try{
+ for(let round=0;round<2;round++){
+  if(round)variants(layout)
+  while(done<plans.length){
+   bar.max=plans.length;bar.value=done;info.textContent='已比较 '+done+' 套站位 · 当前最佳 '+best.label
+   await new Promise(r=>requestAnimationFrame(r))
+   if(!box.open||!bar.isConnected)return
+   const l=plans[done++],x=evaluate(l)
+   if(isBetter(x,best)){best=x;layout=l}
+  }
+ }
+ }catch(err){info.textContent='试算未完成，原布阵已保留。';console.error(err);return}
+ bar.remove();info.textContent='已比较 '+done+' 套 · 只调整'+T[s]+'位置'
+ const changes=own.flatMap((a,i)=>layout[i]===base[i]?[]:[a.n+(a.clone?'分身':'')+'　'+pos(base[i])+' → '+pos(layout[i])])
+ result.innerHTML='<p>原站位　'+old.label+'</p>'+(changes.length?'<p style="color:var(--mint)">推荐　'+best.label+'</p><div class="stats">'+changes.join('<br>')+'</div><button class="primary full" style="margin-top:14px" id="applyBest">应用推荐站位</button>':'<p>这批候选里，原站位已经是最佳之一。</p>')+'<small>结果仅针对当前模拟，换阵容或装备后可重新优化。</small>'
+ if(changes.length)$('applyBest').onclick=()=>{begin();own.forEach((a,i)=>a.p=layout[i]);box.close();refresh()}
+}
 
 demo();hist=[]
 </script></html>
