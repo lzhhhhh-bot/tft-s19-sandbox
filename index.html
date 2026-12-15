@@ -207,6 +207,8 @@ function statsNow(a,U,now){
  if(a.n=='烬')a.ph+=.8*as;else a.speed=g.密银黎明?.5:Math.min(5,a.speed+a.sp*as);if(on('音乐总监')){a.ap+=a.ph-1+a.speed/a.sp-1;a.speed=a.sp;a.ph=1}
 }
 
+const pykeCut=a=>Math.min(1,.08+val(a,.02,.02,.85)*a.ap)
+const tumbleDR=a=>Math.min(1,.25*a.ap)
 function simulate(){
  frames=[];events=[];let U=board.map(a=>({...a,max:a.hp,shield:0,until:0,stun:0,cd:0,walk:0,target:0,dmg:0,state:'待命',casts:0,hits:0,buff:0,first:0,death:0,fox:6,dr:0,regen:0,burn:0})),now=0
  const alive=a=>a.hp>0,snap=()=>frames.push(U.map(a=>({...a,manaLog:{...a.manaLog},goldView:a.sum.goldEV||0,heatView:Math.floor((a.sum.heatStat||0)/2500),execUsed:a.sum.exec,barrier:a.barrier||0}))),log=(a,t,b)=>events.push({k:now,id:a.id,to:b?.id,t:name(a)+' '+t+(b?' '+name(b):'')}),near=(a,x)=>dist(a.p,x.p),free=p=>!U.some(a=>alive(a)&&a.p==p)
@@ -273,7 +275,7 @@ function champCast(a,b,E){
  case '妮蔻':magic(b,3*v(70,105,155));if(!alive(b))a.ap0+=.01;break
  case '奈德丽':if(a.hp/a.max>.75||a.cat&&a.hp/a.max>.5){a.cat=true;repeat(4,3,i=>{let z=alive(b)?b:by(a.p,foes(a))[0];if(!z||!alive(a))return;jump(a,z);magic(z,v(150,225,2000)*(1+.4*(i-1)))})}else{a.cat=false;heal(v(350,525,2000)*h);magic(b,v(360,540,3000));later(5,()=>around().forEach(z=>magic(z,3*v(80,120,500))))}break
  case '努努和威朗普':a.fast=.1;if(N==6&&S.迪斯科)for(let z of all)z.haste+=1.25;break
- case '派克':for(let z of around(2)){if(z==b||z.p%7!=p%7&&row(z.p)!=row(p))phys(z,z==b?v(300,470,4000):v(90,135,800))}break
+ case '派克':pykeStrike(a,b);break
  case '奇亚娜':{let before=a.dmg;beam(a,b,E).forEach(z=>phys(z,v(240,360,545)*(z==b?1:.5)*(N%3==1?1.2:1)));jump(a,b);if(N%3==2)heal(.2*(a.dmg-before));if(N%3==0)mana(a,10,'技能')}break
  case '洛':{let z=E.slice().sort((x,y)=>radius(y.p,1,E).length-radius(x.p,1,E).length)[0];jump(a,z,false);let f=radius(a.p,a.clone?1:2,E);if(!a.clone)f.forEach(t=>cc(t,5));share(a,f,v(8,8,32)*v(125,210,2400))}break
  case '芮尔':{let d=(a.armor+a.res)*v(.8,1.2,15);if(a.mount){magic(b,d*1.2);share(a,around(2),d*1.8)}else{own(v(650,800,2000));repeat(4,10,()=>{if(alive(a))by(a.p,foes(a)).slice(0,3).forEach(z=>magic(z,d))})}}break
@@ -307,11 +309,58 @@ function champCast(a,b,E){
 
 function memo(a,t){if(!a.first)a.first=now;a.casts++;log(a,t)}
 function infect(a,z){if(!alive(z))return;if(!(z.virus>now)){z.virusBy=a.id;z.virus=now+150;let run=()=>{if(alive(z)&&z.virus>=now){hit(a,z,val(a,85,130,1337)/15);later(10,run)}};later(10,run)}else z.virus=now+150}
+// X follows the two diagonal axes of the hex grid. Snapshot victims before on-hit movement.
+function pykeStrike(a,b){
+ const [q,r]=hex(b.p),cut=pykeCut(a)
+ const victims=foes(a).filter(z=>{
+  const [x,y]=hex(z.p)
+  return z!==b&&z.hide<=now&&near(z,b)<=2&&(x===q||x+y===q+r)
+ })
+ a.crossAt=b.p;a.crossEnd=now+4
+ for(const z of [b,...victims]){
+  if(!alive(z)||z.hide>now||z.inv>now)continue
+  if(z!==b)log(a,'X 形命中',z)
+  hit(a,z,z===b?val(a,300,470,4000):val(a,90,135,800),true)
+  if(alive(z)&&z.hide<=now&&!(z.inv>now)&&z.hp<z.max*cut&&!z.death){
+   log(a,'处决 · 低于 '+ +(100*cut).toFixed(2)+'%',z)
+   hit(a,z,z.hp+z.shield+z.itemShield+z.extra+z.barrier+1,false,0,false,true)
+  }
+ }
+}
+function pykeDash(a){
+ if(!alive(a)||a.pykeBack||a.stun>now||a.hide>now||a.lock>now||a.flash>now)return
+ const z=by(a.p,foes(a)).find(x=>x.hide<=now&&!(x.inv>now)&&x.hp<x.max*pykeCut(a)&&
+  !(x.H('假人祭品')&&x.n!='训练假人'&&friends(x).some(t=>t.n=='训练假人')))
+ if(!z)return
+ const home=a.p,prior=a.target
+ const open=(to,from)=>adj[to].filter(i=>i===a.p||free(i)).sort((i,j)=>dist(i,from)-dist(j,from))[0]
+ const dest=open(z.p,home)??cells.filter(i=>free(i)||i===home).sort((x,y)=>dist(x,z.p)-dist(y,z.p)||dist(x,home)-dist(y,home))[0]
+ if(dest!=null)a.p=dest
+ a.pykeBack=true;a.target=z.id;a.state='斩杀突进';a.casts++;a.first||=now
+ log(a,'斩杀突进 · '+(pos(a.p)),z)
+ pykeStrike(a,z)
+ // The passive does not consume the normal cast's mana. Keep the excursion visible in the replay.
+ later(3,()=>{
+  a.pykeBack=false
+  if(!alive(a))return
+  const old=foes(a).find(x=>x.id===prior&&x.hide<=now)
+  a.target=old?.id||0
+  if(old){
+   a.p=open(old.p,home)??(free(home)?home:a.p)
+   log(a,'回位至 '+pos(a.p)+' · 继续攻击',old)
+  }else{
+   if(free(home))a.p=home
+   log(a,'回位至 '+pos(a.p)+' · 重新选敌')
+  }
+  a.walk=now
+ })
+}
 function roll(a){
- if(a.rollCd>now)return;a.rollCd=now+40;a.dr=now+20
+ if(a.rollCd>now)return;a.rollCd=now+40;a.dr=now+20;a.rollDR=tumbleDR(a)
  let z=by(a.p,foes(a))[0];if(!z)return
  let j=adj[a.p].filter(i=>free(i)&&dist(i,z.p)<=a.r).sort((i,j)=>dist(j,z.p)-dist(i,z.p))[0]
- if(j!=null){a.p=j;log(a,'翻滚至 '+pos(j))}
+ if(j!=null)a.p=j
+ log(a,(j!=null?'翻滚至 '+pos(j):'翻滚 · 无空格')+' · 减伤 '+ +(a.rollDR*100).toFixed(2)+'% 持续 2 秒')
 }
 function shot(a,b,raw,ph,auto,label,trueD=false){
  if(!b||!alive(b)||b.hide>now)return
@@ -385,7 +434,7 @@ function perTick(){
  if(n=='提伯斯'&&!a.rage&&(a.hp<=a.max*.3||U.some(z=>z.s==a.s&&z.n=='安妮'&&z.death))){a.rage=now+60;grow(a,v(300,500,800));a.ph0+=1;log(a,'狂暴')}
  if(n=='凯隐'&&a.bias&&!a.shadow&&a.hp<=.70*a.max){a.shadow=true;a.hide=now+4;a.amp+=.35}
  if(n=='瑟提'&&a.bias&&now%40==0)absorb(a,.04*a.max*(2-a.hp/a.max))
- if(n=='派克'&&a.stun<=now){let z=E.find(x=>x.hp/x.max<v(.10,.10,.93));if(z){memo(a,'斩杀突进');hit(a,z,z.hp+z.shield+z.itemShield+z.extra+z.barrier+1,false,0,false,true)}}
+
  if(n=='凯南'&&now%10==0){let f=radius(a.p,1,E);if(f.length){memo(a,'电击');f.forEach(z=>hit(a,z,v(12,18,30)))}}
  if(n=='努努和威朗普'&&now%10==0&&E.length){let f=radius(a.p,Math.min(4,1+Math.floor(a.casts/2)),E);if(f.length)hit(a,f[(now/10)%f.length],v(120,180,1500)*(1+v(.3,.3,2)*a.casts))}
  if(n=='娑娜'&&(now===1||now%30===0)&&!(a.flash>now)){
@@ -427,7 +476,7 @@ function spellSetup(a){
  function cast(a,b,E){
  let v=(...x)=>val(a,...x),shield=(x,t=40)=>{a.shield=x*a.boost*a.ap;a.gain+=a.shield;a.until=now+t},heal=x=>absorb(a,x*a.ap),aoe=(d,r,ph=false)=>E.filter(z=>near(a,z)<=r).forEach(z=>hit(a,z,d,ph))
  a.mp=0;a.casts++;a.first||=now;a.state='施法';let [ml,anim,impact]=a.timing;a.manaLock=now+Math.round(10*ml);a.flash=now+Math.max(1,Math.round(10*anim));a.cd=Math.max(a.cd,a.flash);log(a,'施放 '+a.skill,b)
- if(['凯隐','娑娜','拉露恩','伊泽瑞尔','俄洛伊','瑟提','奇亚娜','卡特琳娜','伊莉丝','烈娜塔·戈拉斯克','塔里克'].includes(a.n)){let dt=Math.max(1,Math.round(10*(impact||anim)));later(dt,()=>{if(!alive(a))return;let ls=by(a.p,foes(a).filter(x=>x.hide<=now));if(!ls.length)return;let z=alive(b)&&b.hide<=now?b:ls[0];if(a.n=='凯隐'&&near(a,z)>a.r){z=ls.find(x=>near(a,x)<=a.r);if(!z){log(a,'突进落空');return}}log(a,'技能生效',z);champCast(a,z,ls)});return}
+ if(['派克','凯隐','娑娜','拉露恩','伊泽瑞尔','俄洛伊','瑟提','奇亚娜','卡特琳娜','伊莉丝','烈娜塔·戈拉斯克','塔里克'].includes(a.n)){let dt=Math.max(1,Math.round(10*(impact||anim)));later(dt,()=>{if(!alive(a))return;let ls=by(a.p,foes(a).filter(x=>x.hide<=now));if(!ls.length)return;if(a.n==='派克'&&(!alive(b)||b.hide>now)){log(a,'原目标丢失 · 取消劈击');return}let z=alive(b)&&b.hide<=now?b:ls[0];if(a.n=='凯隐'&&near(a,z)>a.r){z=ls.find(x=>near(a,x)<=a.r);if(!z){log(a,'突进落空');return}}log(a,'技能生效',z);champCast(a,z,ls)});return}
  switch(a.n){
  case '阿狸':hit(a,b,a.fox*v(27,40,400)+(a.fox==14?v(235,350,2000):0));a.fox=Math.min(14,a.fox+2);break
  case '安妮':shield(v(325,375,525));for(let z of cone(a,b,E)){hit(a,z,v(80,120,180));z.scorch=now+40;z.src=a.id}break
@@ -494,7 +543,7 @@ function spellSetup(a){
  if(b.H('假人祭品')&&b.n!='训练假人'){let z=friends(b).find(x=>x.n=='训练假人');if(z){hit(a,z,d,ph,pen,auto,pure);return}}
  let breakDef=(ph?b.sunder:b.shred)>now||U.some(z=>z.s==a.s&&alive(z)&&z.gear[ph?'薄暮法袍':'离子火花']&&near(z,b)<=(ph&&z.gear.光明版薄暮法袍?3:2))
  let resist=(ph?b.armor:b.res)*(breakDef?.7:1)*(1-pen)
- resist=Math.max(0,resist);let amt=pure?d:d*(ph?a.ph:a.ap)*(1+(auto||a.spellCrit?a.crit*a.critD:0))*(a.mult+(g['巨人杀手']&&b.role.includes('坦克')?(g.光明版巨人杀手?.30:.15):0))*Math.max(.05,b.def)*100/(100+resist)*(b.dr>now?.6:1)
+ resist=Math.max(0,resist);let amt=pure?d:d*(ph?a.ph:a.ap)*(1+(auto||a.spellCrit?a.crit*a.critD:0))*(a.mult+(g['巨人杀手']&&b.role.includes('坦克')?(g.光明版巨人杀手?.30:.15):0))*Math.max(.05,b.def)*100/(100+resist)*(b.dr>now?(b.n==='薇恩'?1-b.rollDR:.6):1)
  if(!pure){
  if(g['最后的轻语'])b.sunder=now+(g.光明版最后的轻语?500:30)
  if(g['虚空之杖'])b.shred=now+(g.光明版虚空之杖?500:50)
@@ -663,13 +712,14 @@ function timed(){
  }}
  for(let a of (now%2?U:U.slice().reverse())){
  if(!alive(a))continue
+ if(a.pykeBack){a.state='斩杀突进';continue}
  if(a.n=='训练假人'){a.state='承伤';continue}
  if(a.lock>now){a.state='引导';continue}if(a.stun>now||a.hide>now){a.state=a.hide>now?'不可选':'眩晕';continue}
  let E=U.filter(z=>z.s!=a.s&&alive(z)&&z.hide<=now).sort((x,y)=>near(a,x)-near(a,y)||aggro(x)-aggro(y)||Math.abs(x.p%7-a.p%7)-Math.abs(y.p%7-a.p%7)|| (a.s?x.p-y.p:y.p-x.p))
  if(now<150&&E.some(z=>z.n!='伊芙琳'))E=E.filter(z=>z.n!='伊芙琳');if(now<120&&E.some(z=>!flag(z,'灵罗吉他')))E=E.filter(z=>!flag(z,'灵罗吉他'));if(!E.length){a.target=0;a.state='等待';continue}
  let b=E.find(z=>z.id==a.target)||E[0],j=-1;if(a.gear.鱼骨头&&a.cd<=now){let pool=E.filter(z=>near(a,z)<=a.r);if(pool.length)b=pool[(a.origin*37+a.hits*17+now)%pool.length]}
  // Keep a reachable melee target. Recheck adjacent enemies before chasing a displaced one.
- if(a.flash>now&&['凯隐','娑娜','拉露恩'].includes(a.n)){a.state='施法';continue}
+ if(a.flash>now&&['派克','凯隐','娑娜','拉露恩'].includes(a.n)){a.state='施法';continue}
  let intercept=near(a,b)>a.r&&near(a,E[0])<=a.r
  if(intercept)b=E[0]
  if(now<=9&&a.r>=3&&b.r<=2&&near(a,b)>a.r&&near(a,b)<=a.r+3){a.state='等敌接近';continue}
@@ -698,6 +748,8 @@ function timed(){
  if(!a.buff&&!(a.swordsUntil>now)){mana(a,a.bluetype==0?5:a.bluetype==1?7:10,'普攻');mana(a,5*(a.gear['朔极之矛']||0)+(2+2*a.crit)*(a.gear['纳什之牙']||0),'装备')}
  a.cd=(a.cd>now-1?a.cd:now)+10/a.speed
  }
+ flush()
+ for(const a of U)if(a.n==='派克')pykeDash(a)
  flush()
  snap()
  }
@@ -750,7 +802,9 @@ function draw(){
  let a=u.find(z=>z.id==sel)
  for(let i of cells){let [x,y]=xy(i);g.beginPath();for(let j=0;j<6;j++){let t=j*Math.PI/3;g.lineTo(x+50*Math.sin(t),y+50*Math.cos(t))}g.closePath();g.fillStyle=i==hover?'#365570':side(i)?'#183038':'#2c2634';g.fill();g.strokeStyle=side(i)?'#295054':'#483445';g.lineWidth=1.5;g.stroke();if(!u.some(z=>z.hp&&z.p==i))txt(pos(i),x,y+5,'#617388',12)}
  g.setLineDash([5,8]);g.strokeStyle='#758098';g.beginPath();g.moveTo(22,360);g.lineTo(730,360);g.stroke();g.setLineDash([])
- if(a&&$('trace').checked){for(let [t,fr,to] of a.trails||[])if(t<=idx&&idx-t<=5)line(fr,to,'#c99dff',5);let k=u.indexOf(a);for(let j=1;j<=idx;j++){if(!frames[j-1][k])continue;let l=frames[j-1][k].p,p=frames[j][k].p;if(l!=p)line(l,p,'#ffda80',5)}let t=u.find(z=>z.id==a.target&&z.hp);if(t){g.setLineDash([7,5]);line(a.p,t.p,'#fff4ba',3);g.setLineDash([])}}
+ if(a&&$('trace').checked){
+ if(a.crossEnd>idx){const [q,r]=hex(a.crossAt);for(let i of cells){const [x,y]=hex(i);if(dist(a.crossAt,i)===2&&(x===q||x+y===q+r))line(a.crossAt,i,'#ff9675',4)}}
+ for(let [t,fr,to] of a.trails||[])if(t<=idx&&idx-t<=5)line(fr,to,'#c99dff',5);let k=u.indexOf(a);for(let j=1;j<=idx;j++){if(!frames[j-1][k])continue;let l=frames[j-1][k].p,p=frames[j][k].p;if(l!=p)line(l,p,'#ffda80',5)}let t=u.find(z=>z.id==a.target&&z.hp);if(t){g.setLineDash([7,5]);line(a.p,t.p,'#fff4ba',3);g.setLineDash([])}}
  for(let z of u){if(!z.hp)continue;let t=u.find(t=>t.id==z.target);if(t&&idx-z.shot<2)line(z.p,t.p,colors[z.s]+'88',2)}
  for(let z of u){if(!z.hp)continue;let [x,y]=xy(z.p),c=colors[z.s],selected=z.id==sel;g.beginPath();g.arc(x,y,34,0,7);g.fillStyle=z.flash>idx?'#7c5e2e':z.s?'#114941':'#542d39';g.fill();g.lineWidth=selected?4:2;g.strokeStyle=selected?'#ffdf85':c;g.stroke()
  let n=({'烈娜塔·戈拉斯克':'烈娜塔','努努和威朗普':'努努','蒙多医生':'蒙多','弗拉基米尔':'吸血鬼','阿卡丽·真':'真阿卡丽','阿卡丽·K':'K阿卡丽'})[z.n]||z.n
@@ -923,6 +977,8 @@ const calReport=[{"new":{"t":11.8,"first":6.3,"side":1,"who":"纳尔","live":-3,
 function rolePanel(a){
  if(a.pet||!a.c)return ''
  let roleInfo=a.bluetype==0?'同距优先承伤 · 普攻 5 蓝，受击回蓝':a.bluetype==1?'普攻 7 蓝，每秒额外回 2 蓝':a.role.includes('刺客')?'同距最后被选 · 普攻 10 蓝':'普攻 10 蓝'
+ if(a.n==='派克')roleInfo+=' · 斩杀线 '+ +(pykeCut(a)*100).toFixed(2)+'% · X 形按两格估算，约 0.3 秒回位'
+ if(a.n==='薇恩')roleInfo+='<br>翻滚减伤 '+ +((a.dr>idx?a.rollDR:tumbleDR(a))*100).toFixed(2)+'% · '+(a.dr>idx?'剩 '+((a.dr-idx)/10).toFixed(1)+' 秒':'持续 2 秒')+' · '+(a.rollCd>idx?'冷却 '+((a.rollCd-idx)/10).toFixed(1)+' 秒':'已就绪')
  if(a.fighterAS!=null)roleInfo+=' · 阶段攻速 +'+pct(a.fighterAS);if(!a.cap)roleInfo='无蓝条 · 被动触发'+(a.bluetype==0?' · 同距优先承伤':'')
  if(a.role.includes('专家'))roleInfo=({纳尔:'每三次普攻投石',烬:'四发循环，额外攻速转物理',努努和威朗普:'普攻 10 蓝 · 专属秒回 '+val(a,10,10,40),史密奇:'按 4 秒节拍施法',娑娜:'开场演奏，此后每 3 秒一次 · 青龙刀按录播估算额外回蓝'})[a.n]||roleInfo
  return '<div style="background:#172c3d;border-radius:7px;padding:5px 8px;margin:6px 0;font-size:12px;color:#b3e8e7">'+a.role+'　'+roleInfo+(a.cap>4?'<br>施法动作 '+a.timing[1]+'s　锁蓝 '+a.timing[0]+'s'+(a.manaLock>idx?'　剩 '+((a.manaLock-idx)/10).toFixed(1)+'s':''):'')+(a.collabAmp?'<br>合奏 · '+(a.notes>=8?'已触发':'进度 '+a.notes+'/8'):'')+(a.dress?'<br>录像补装 · '+a.dress.map(([k,n])=>k/10+'s '+n).join(' / ')+'（改装取消）':'')+(a.lateVisage?'<br>录像补装 · 7.1 秒振奋盔甲':'')+'</div>'
@@ -1023,7 +1079,7 @@ function latePicker(){
  stop();box.close()
  const notes=[
  ['凯隐',29,'右侧凯隐约 2.9 秒从 G5 落到 G4，继续打安妮。','旧版 2.4 秒跳 F3，新版 2.9 秒到 G4。录像约 10 秒安妮血条消失，新版烈娜塔 11.3 秒转锤石，仍偏晚。','对手后排、纹章和后两枚强化按图标估读。'],
- ['凯隐',32,'凯隐先从 G5 靠近约里克，约 3.1 秒突进到右上方。','旧版 2.7 秒位移，新版 3.2 秒到 E3。落点仍偏左。新版烈娜塔 17.6 秒转派克，录像后段目标被特效遮住。','炼狱偶像按召唤物放入。派克路线、神器与假人面板存在误差。'],
+ ['凯隐',32,'凯隐先从 G5 靠近约里克，约 3.1 秒突进到右上方。','旧版 2.7 秒位移，新版 3.2 秒到 E3。落点仍偏左。新版烈娜塔 17.8 秒转派克，录像后段目标被特效遮住。','炼狱偶像按召唤物放入。派克路线、神器与假人面板存在误差。'],
  ['娑娜',90,'娑娜约 8.3 秒清蓝，约 10.8 秒能看到金色大招。','同样时点补装，旧版 10.0 秒起手，新版 9.0 秒起手、10.3 秒生效。凯隐前压过深，左侧接敌和后续存活时间仍有偏差。','对面 7 级只辨出 6 个单位，左侧前排和星级按画面估读。娑娜 0.4 秒青龙刀、1.4 秒斗篷、2.3 秒头盔。E8 拉露恩 3.6 至 6.1 秒补法爆和双纳什。'],
  ['娑娜',79,'娑娜站 G8。开场约半秒面板 58/240，约 7.7 秒清蓝，约 9 秒出现全屏伤害。','旧版半秒 17 蓝、10.9 秒起手。新版约 59 蓝、7.9 秒起手、9.2 秒生效。D8 拉露恩先打加里奥，模拟 12.1 秒转蔚，录像不能确认具体转火对象。','对手左侧副坦、散件和后两枚强化按画面估读。']
  ]
